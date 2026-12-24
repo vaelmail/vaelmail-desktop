@@ -20,6 +20,7 @@ export async function launch({ binary, origin, port, keep = false }) {
     env: {
       PATH: process.env.PATH,
       DISPLAY: process.env.DISPLAY,
+      XAUTHORITY: process.env.XAUTHORITY,
       WAYLAND_DISPLAY: process.env.WAYLAND_DISPLAY,
       GDK_BACKEND: process.env.GDK_BACKEND,
       LANG: "C.UTF-8",
@@ -77,6 +78,7 @@ export async function launch({ binary, origin, port, keep = false }) {
     session = await connect();
   } catch (error) {
     kill();
+    console.error(readFileSync(output, "utf8"));
     throw error;
   }
 
