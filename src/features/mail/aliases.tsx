@@ -8,6 +8,7 @@ import {
   TagIcon,
 } from "@phosphor-icons/react";
 import { toast } from "sonner";
+import { copyText } from "@/lib/copy-text";
 import { WorkspaceLink } from "@/shell/app-link";
 import type { Alias } from "@/lib/mail/types";
 import { aliasSendingSentence } from "@/lib/domain-copy";
@@ -56,7 +57,7 @@ export function AliasesPanel({ embedded = false }: { embedded?: boolean }) {
   };
   const copy = async (value: string) => {
     try {
-      await navigator.clipboard.writeText(value);
+      await copyText(value);
       toast.success("Address copied");
     } catch {
       toast.error("We could not copy it. Select the address and copy it yourself.");

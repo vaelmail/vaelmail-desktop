@@ -18,6 +18,7 @@ import {
   TagSimpleIcon,
 } from "@phosphor-icons/react";
 import { useQueryClient, type InfiniteData } from "@tanstack/react-query";
+import { copyText } from "@/lib/copy-text";
 import { useOptionalMail, type MailState } from "@/features/mailbox/context";
 import { SenderIcon } from "@/features/mail/sender-icon";
 import { bridge } from "@/lib/bridge";
@@ -125,8 +126,7 @@ function LauncherPanel({
       mail.data.mailbox.address,
       <CopyIcon key="i" size={18} />,
       () =>
-        void navigator.clipboard
-          .writeText(mail.data.mailbox.address)
+        void copyText(mail.data.mailbox.address)
           .then(() => toast.success("Address copied"))
           .catch(() => toast.error("We could not copy it.")),
     ],

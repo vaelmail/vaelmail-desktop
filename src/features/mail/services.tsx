@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { CopyIcon, PlusIcon } from "@phosphor-icons/react";
+import { copyText } from "@/lib/copy-text";
 import { api, remainingTime } from "@/lib/mail/client";
 import { mailDate } from "@/lib/mail/date";
 import type {
@@ -77,7 +78,7 @@ export function ServicesPanel() {
   };
   const copy = async (value: string) => {
     try {
-      await navigator.clipboard.writeText(value);
+      await copyText(value);
       toast.success("Address copied");
     } catch {
       toast.error("We could not copy it. Select the address and copy it yourself.");

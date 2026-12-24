@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { CheckIcon, CopyIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
+import { copyText } from "@/lib/copy-text";
 import type { MailInsights } from "@/lib/mail/types";
 import { IconButton } from "@/ui/controls";
 
@@ -19,7 +20,7 @@ export function CodeCopy({
   }, [copied]);
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(code.value);
+      await copyText(code.value);
       setCopied(true);
       toast.success("Code copied");
     } catch {

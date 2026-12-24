@@ -1,3 +1,4 @@
+import { copyText } from "@/lib/copy-text";
 import { VaelSelect } from "@/ui/select";
 import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
@@ -302,8 +303,7 @@ export function ResourceForm({
               <code translate="no">{record?.address}</code>
               <Button
                 onClick={() =>
-                  void navigator.clipboard
-                    .writeText(record?.address ?? "")
+                  void copyText(record?.address ?? "")
                     .then(() => toast.success("Address copied"))
                     .catch(() =>
                       toast.error("We could not copy it. Select the address and copy it yourself."),
@@ -530,9 +530,14 @@ export function ResourceForm({
                   type="button"
                   className="wm-sieve-starter-btn"
                   onClick={() => {
-                    void navigator.clipboard.writeText(sieveCode);
-                    setCopiedSieve(true);
-                    setTimeout(() => setCopiedSieve(false), 2000);
+                    void copyText(sieveCode).then(
+                      () => {
+                        setCopiedSieve(true);
+                        setTimeout(() => setCopiedSieve(false), 2000);
+                      },
+                      () =>
+                        toast.error("We could not copy it. Select the text and copy it yourself."),
+                    );
                   }}
                 >
                   {copiedSieve ? "Copied" : "Copy script"}

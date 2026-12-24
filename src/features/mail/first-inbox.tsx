@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { toast } from "sonner";
+import { copyText } from "@/lib/copy-text";
 import { api } from "@/lib/mail/client";
 import type { Mailbox } from "@/lib/mail/types";
 import { Button } from "@/ui/controls";
@@ -14,7 +15,7 @@ export function FirstInbox({ address, real }: { address: string; real: boolean }
     [asked, setAsked] = useState<"no" | "busy" | "sent">("no");
   async function copy() {
     try {
-      await navigator.clipboard.writeText(address);
+      await copyText(address);
       setCopied(true);
     } catch {
       toast.error("We could not copy it. Select the address and copy it yourself.");

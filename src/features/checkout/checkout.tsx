@@ -1,3 +1,4 @@
+import { copyText } from "@/lib/copy-text";
 import Image from "@/ui/image";
 import { AppLink as Link } from "@/shell/app-link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -24,7 +25,7 @@ const buttonClass = (skin: Skin, main = false) =>
 function CopyButton({ value, label }: { value: string; label: string }) {
   const [state, setState] = useState<"" | "done" | "blocked">("");
   const copy = () => {
-    void navigator.clipboard.writeText(value).then(
+    void copyText(value).then(
       () => setState("done"),
       () => setState("blocked"),
     );

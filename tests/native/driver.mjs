@@ -36,6 +36,7 @@ export async function launch({ binary, origin, port, keep = false }) {
     const response = await fetch(base + path, {
       method,
       headers: { "content-type": "application/json" },
+      signal: AbortSignal.timeout(30_000),
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
     const { value } = await response.json();
@@ -50,6 +51,9 @@ export async function launch({ binary, origin, port, keep = false }) {
       return;
     }
   };
+
+  process.once("exit", kill);
+  for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => process.exit(1));
 
   async function connect() {
     for (let attempt = 0; attempt < 60; attempt += 1) {
@@ -103,13 +107,15 @@ export async function launch({ binary, origin, port, keep = false }) {
          return true;`,
         `${selector} ${text}`,
       ),
-    async type(selector, text) {
+    async find(selector) {
       const element = await call("POST", `${session}/element`, {
         using: "css selector",
         value: selector,
       });
-      await call("POST", `${session}/element/${Object.values(element)[0]}/value`, { text });
+      return `${session}/element/${Object.values(element)[0]}`;
     },
+    press: async (selector) => call("POST", `${await page.find(selector)}/click`, {}),
+    type: async (selector, text) => call("POST", `${await page.find(selector)}/value`, { text }),
     async screenshot(file) {
       writeFileSync(file, Buffer.from(await call("GET", `${session}/screenshot`), "base64"));
     },

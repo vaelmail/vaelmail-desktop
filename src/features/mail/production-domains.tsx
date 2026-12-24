@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { copyText } from "@/lib/copy-text";
 import { openHref } from "@/shell/store";
 import { toast } from "sonner";
 import type { Domain } from "@/lib/mail/types";
@@ -337,8 +338,7 @@ function CopyRecord({ label, value }: { label: string; value: string }) {
     <Button
       aria-label={label}
       onClick={() =>
-        void navigator.clipboard
-          .writeText(value)
+        void copyText(value)
           .then(() => toast.success("Copied"))
           .catch(() => toast.error("We could not copy it. Select the text and copy it yourself."))
       }

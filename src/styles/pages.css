@@ -958,6 +958,13 @@ button.wm-service-entry {
   align-items: center;
   justify-content: center;
   gap: 7px;
+  white-space: nowrap;
+}
+
+@media (max-width: 1120px) {
+  .wm-theme-name svg {
+    display: none;
+  }
 }
 
 .vx-text-size {

@@ -103,7 +103,7 @@ export function SenderIcon({
           src={assetUrl(source)}
           alt=""
           referrerPolicy="no-referrer"
-          onLoad={() => setLoaded(source)}
+          onLoad={(event) => event.currentTarget.naturalWidth > 1 && setLoaded(source)}
           className={loaded === source ? "loaded" : ""}
         />
       )}

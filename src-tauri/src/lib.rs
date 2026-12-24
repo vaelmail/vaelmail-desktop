@@ -24,7 +24,7 @@ use tauri_plugin_window_state::StateFlags;
 use vael_client::Client;
 use vael_store::SettingsFile;
 
-use commands::{api, cache, desktop, drag, files, frame, realtime, session, updates};
+use commands::{api, cache, clipboard, desktop, drag, files, frame, realtime, session, updates};
 use state::AppState;
 
 const PURGE_FLAG: &str = "--purge-secrets";
@@ -207,6 +207,7 @@ pub fn run() {
             realtime::realtime_subscribe,
             realtime::realtime_reconnect,
             realtime::realtime_status,
+            clipboard::clipboard_write,
             cache::cache_open,
             cache::cache_hydrate,
             cache::cache_write,

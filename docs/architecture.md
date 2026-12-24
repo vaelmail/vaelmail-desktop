@@ -50,6 +50,9 @@ Sanitized message HTML is published to Rust and loaded in a sandboxed frame from
 the application policy. Remote images are fetched by Rust after the user grants them and handed to the
 frame as data URLs.
 
+Never animate the message frame itself, not even its opacity. WebKitGTK then often leaves the frame
+unpainted when the reader scrolls while the message loads.
+
 ## Offline cache
 
 Recent mail lists, threads and account data are written to a SQLCipher database keyed by a random

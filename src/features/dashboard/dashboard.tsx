@@ -10,6 +10,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { copyText } from "@/lib/copy-text";
 import { AppLink as NextLink } from "@/shell/app-link";
 import dynamic from "@/ui/dynamic";
 import { useQuery } from "@tanstack/react-query";
@@ -306,8 +307,7 @@ function Overview() {
   ];
   const showStart = !start.includes("hidden") && steps.some((step) => !step.done);
   const copyAddress = () =>
-    void navigator.clipboard
-      .writeText(account.address)
+    void copyText(account.address)
       .then(() => {
         saveStart(id, "copied");
         toast.success("Address copied");

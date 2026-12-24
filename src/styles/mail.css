@@ -475,8 +475,30 @@
   background: var(--soft-strong);
 }
 
-.wm-mail-row:hover .wm-copy-code {
-  visibility: hidden;
+.wm-mail-row > .wm-copy-code {
+  position: absolute;
+  top: 28px;
+  right: 12px;
+  height: 23px;
+  margin: 0;
+}
+
+.wm-mail-row:has(> .wm-copy-code) .wm-mail-subject {
+  padding-right: 78px;
+}
+
+.wm-mail[data-density="compact"] .wm-mail-row > .wm-copy-code {
+  top: auto;
+  right: 66px;
+  bottom: 5px;
+}
+
+.wm-mail[data-density="compact"] .wm-mail-row:has(> .wm-copy-code) .wm-mail-subject {
+  padding-right: 132px;
+}
+
+.wm-mail[data-density="compact"] .wm-mail-row:has(> .wm-copy-code) .wm-row-quick {
+  display: none;
 }
 
 .wm-selection {
@@ -766,7 +788,6 @@
   border: 0;
   border-radius: 6px;
   background: transparent;
-  animation: appear var(--normal);
 }
 
 .wm-designed-email .wm-frame iframe {

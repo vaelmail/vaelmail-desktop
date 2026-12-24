@@ -1,6 +1,7 @@
 import { useContext, useId, type ReactNode } from "react";
 import { toast } from "sonner";
 import { CopyIcon } from "@phosphor-icons/react";
+import { copyText } from "@/lib/copy-text";
 import { passkeyFactor } from "@/lib/bridge";
 import { Button, Modal } from "@/ui/controls";
 import { AccountContext } from "./context";
@@ -128,8 +129,7 @@ export function CopyButton({ value, label = "Copy" }: { value: string; label?: s
     <Button
       aria-label={label}
       onClick={() =>
-        void navigator.clipboard
-          .writeText(value)
+        void copyText(value)
           .then(() => toast.success("Copied"))
           .catch(() => toast.error("We could not copy it. Select the text and copy it yourself."))
       }

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { copyText } from "@/lib/copy-text";
 import { api } from "@/lib/mail/client";
 import { bridge } from "@/lib/bridge";
 import type { Message } from "@/lib/mail/types";
@@ -345,7 +347,15 @@ export function MessageContent({
             )}
             <div className="wm-modal-actions">
               <Button onClick={() => setLink(null)}>Cancel</Button>
-              <Button onClick={() => void navigator.clipboard.writeText(link.href).catch(() => {})}>
+              <Button
+                onClick={() =>
+                  void copyText(link.href).then(
+                    () => toast.success("Link copied"),
+                    () =>
+                      toast.error("We could not copy it. Select the link and copy it yourself."),
+                  )
+                }
+              >
                 Copy link
               </Button>
               <a

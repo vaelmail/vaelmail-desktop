@@ -30,6 +30,7 @@ import {
 } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
+import { copyText } from "@/lib/copy-text";
 import { useOptionalMail, type MailState } from "@/features/mailbox/context";
 import { encryptionQueryKey } from "@/lib/encryption/api";
 import { sizeText } from "@/features/mail/mail-text";
@@ -262,8 +263,7 @@ function AccountMenu({ mail, onSignOut }: { mail: MailState; onSignOut: () => vo
   )?.name;
   const share = limit ? Math.min(100, Math.max(1, (used / limit) * 100)) : 0;
   const copy = () =>
-    void navigator.clipboard
-      .writeText(address)
+    void copyText(address)
       .then(() => toast.success("Address copied"))
       .catch(() => toast.error("We could not copy it. Select the address and copy it yourself."));
   return (

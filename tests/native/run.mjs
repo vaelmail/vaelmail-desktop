@@ -46,6 +46,27 @@ const steps = {
       "a live connection",
     );
   },
+  async "copies a sign-in code from the list"(page) {
+    await page.press(".wm-mail-row > .wm-copy-code");
+    await page.until(
+      "return !!document.querySelector('.wm-copy-code[aria-label=\"Code copied\"]')",
+      "the copied code",
+    );
+  },
+  async "copies even when the web view refuses"(page) {
+    await page.until(
+      "return !document.querySelector('.wm-copy-code[aria-label=\"Code copied\"]')",
+      "the button to reset",
+    );
+    await page.run(
+      `navigator.clipboard.writeText = () => Promise.reject(new DOMException("no", "NotAllowedError"));`,
+    );
+    await page.press(".wm-mail-row > .wm-copy-code");
+    await page.until(
+      "return !!document.querySelector('.wm-copy-code[aria-label=\"Code copied\"]')",
+      "the copied code",
+    );
+  },
   async "opens every message and renders it"(page) {
     const total = await page.run(`return ${rows}.length`);
     const before = await page.run(`return ${unread}`);
