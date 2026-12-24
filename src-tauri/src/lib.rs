@@ -2,6 +2,7 @@ mod badge;
 mod commands;
 mod deeplink;
 mod events;
+mod graphics;
 mod jumplist;
 mod lifecycle;
 mod mail_handler;
@@ -9,6 +10,7 @@ mod mailbox;
 mod notify;
 mod portable;
 mod protocols;
+mod recovery;
 mod state;
 mod tray;
 mod verification;
@@ -95,7 +97,7 @@ fn main_window(app: &tauri::App) -> tauri::Result<()> {
     Err(last.unwrap_or(tauri::Error::WindowNotFound))
 }
 
-fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+fn setup(app: &mut tauri::App, graphics: graphics::Plan) -> Result<(), Box<dyn std::error::Error>> {
     let (data_dir, config_dir) = match portable::root() {
         Some(root) => (root.join("data"), root.join("config")),
         None => (app.path().app_data_dir()?, app.path().app_config_dir()?),
@@ -107,8 +109,15 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         !portable::active() && app.autolaunch().is_enabled().unwrap_or(settings.autostart);
     let version = app.package_info().version.to_string();
     let client = Arc::new(Client::new(&version, &settings.proxy)?);
-    app.manage(AppState::new(client, settings, settings_file, data_dir));
-    log::info!("starting VaelMail {version}");
+    app.manage(AppState::new(
+        client,
+        settings,
+        settings_file,
+        data_dir,
+        graphics,
+    ));
+    log::info!("starting VaelMail {version} (graphics: {graphics:?})");
+    lifecycle::quit_on_signals(app.handle());
     verification::install(app.handle());
     main_window(app)?;
     lifecycle::show_soon(app.handle());
@@ -152,6 +161,11 @@ pub fn run() {
     if let Some(root) = portable::root() {
         vael_store::secrets::use_file(root.join("secrets.json"));
     }
+    let context = tauri::generate_context!();
+    let graphics = graphics::prepare(
+        &context.config().identifier,
+        &context.package_info().version.to_string(),
+    );
     let application = plugins(tauri::Builder::default())
         .register_asynchronous_uri_scheme_protocol("vaelframe", |context, request, responder| {
             responder.respond(protocols::frame::serve(context.app_handle(), &request));
@@ -162,7 +176,9 @@ pub fn run() {
                 responder.respond(protocols::asset::serve(&app, &request).await);
             });
         })
-        .setup(|app| setup(app).inspect_err(|error| log::error!("startup failed: {error}")))
+        .setup(move |app| {
+            setup(app, graphics).inspect_err(|error| log::error!("startup failed: {error}"))
+        })
         .on_window_event(lifecycle::on_window_event)
         .invoke_handler(tauri::generate_handler![
             session::session_status,
@@ -190,6 +206,7 @@ pub fn run() {
             drag::attachment_drag,
             realtime::realtime_subscribe,
             realtime::realtime_reconnect,
+            realtime::realtime_status,
             cache::cache_open,
             cache::cache_hydrate,
             cache::cache_write,
@@ -221,19 +238,18 @@ pub fn run() {
             updates::updates_install,
             verification::verification_reply,
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("failed to build VaelMail");
 
     application.run(|app, event| {
         if let RunEvent::Exit = event {
             log::info!("exiting");
+            graphics::finish(&app.state::<AppState>().data_dir);
             drag::clear_staging();
         }
         #[cfg(target_os = "macos")]
         if let RunEvent::Reopen { .. } = event {
             lifecycle::show_main(app);
         }
-        #[cfg(not(target_os = "macos"))]
-        let _ = app;
     });
 }

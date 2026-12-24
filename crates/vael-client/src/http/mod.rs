@@ -6,7 +6,7 @@ mod verify;
 
 use std::sync::{Arc, RwLock};
 
-use crate::config::{self, GENERATION_HEADER, OPERATION_HEADER, ORIGIN as SITE_ORIGIN};
+use crate::config::{self, GENERATION_HEADER, OPERATION_HEADER};
 use crate::error::{ClientError, Result};
 use bytes::Bytes;
 use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, CONTENT_TYPE, COOKIE, ORIGIN, USER_AGENT};
@@ -151,6 +151,7 @@ fn build(agent: &str, proxy: &ProxySettings) -> Result<reqwest::Client> {
 
 impl Client {
     pub fn new(version: &str, proxy: &ProxySettings) -> Result<Self> {
+        crate::tls::install();
         let agent = config::user_agent(version);
         Ok(Self {
             http: RwLock::new(build(&agent, proxy)?),
@@ -184,14 +185,14 @@ impl Client {
     }
 
     fn url(path: &str) -> String {
-        format!("{SITE_ORIGIN}{path}")
+        format!("{}{path}", config::origin())
     }
 
     fn prepare(&self, request: &Request) -> Result<reqwest::RequestBuilder> {
         let client = self.http.read().unwrap().clone();
         let mut builder = client.request(request.method.clone(), Self::url(&request.path));
         builder = builder
-            .header(ORIGIN, HeaderValue::from_static(SITE_ORIGIN))
+            .header(ORIGIN, HeaderValue::from_static(config::origin()))
             .header(USER_AGENT, &self.agent)
             .header(
                 ACCEPT,

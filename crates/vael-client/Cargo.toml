@@ -7,7 +7,8 @@ rust-version.workspace = true
 [dependencies]
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "multipart", "stream", "socks", "gzip", "brotli"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "net", "io-util"] }
-tokio-tungstenite = { version = "0.30", features = ["rustls-tls-webpki-roots"] }
+tokio-tungstenite = { version = "0.30", features = ["rustls-tls-native-roots", "rustls-tls-webpki-roots"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
 tokio-socks = "0.5"
 futures-util = "0.3"
 serde = { version = "1", features = ["derive"] }
@@ -21,6 +22,9 @@ bytes = "1"
 percent-encoding = "2"
 regex = "1"
 log = "0.4"
+
+[features]
+dev-origin = []
 
 [lints]
 workspace = true

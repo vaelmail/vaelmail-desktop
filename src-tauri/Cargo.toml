@@ -29,7 +29,7 @@ tauri-plugin-log = "2"
 log = "0.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "fs", "io-util"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "fs", "io-util", "signal"] }
 futures-util = "0.3"
 base64 = "0.22"
 bytes = "1"
@@ -43,6 +43,9 @@ vael-store = { path = "../crates/vael-store" }
 [target.'cfg(target_os = "macos")'.dependencies]
 core-foundation = "0.10"
 
+[target.'cfg(target_os = "linux")'.dependencies]
+webkit2gtk = "2.0"
+
 [target.'cfg(windows)'.dependencies]
 windows-registry = "0.6"
 windows = { version = "0.62", features = [
@@ -55,6 +58,9 @@ windows = { version = "0.62", features = [
   "Win32_UI_Shell_Common",
   "Win32_UI_Shell_PropertiesSystem",
 ] }
+
+[features]
+dev-origin = ["vael-client/dev-origin"]
 
 [lints]
 workspace = true

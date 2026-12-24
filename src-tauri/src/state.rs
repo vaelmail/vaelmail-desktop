@@ -6,9 +6,11 @@ use std::time::Instant;
 
 use futures_util::future::AbortHandle;
 use vael_client::arrivals::{Arrivals, Service};
-use vael_client::realtime::Realtime;
+use vael_client::realtime::{Realtime, Status};
 use vael_client::Client;
 use vael_store::{Cache, DesktopSettings, RecoveryRecord, SettingsFile};
+
+use crate::graphics::Plan;
 
 pub struct FrameDocument {
     pub html: String,
@@ -38,6 +40,9 @@ pub struct AppState {
     pub handoff: Mutex<Option<String>>,
     pub action_handoff: Mutex<Option<String>>,
     pub staged: Mutex<HashMap<String, PathBuf>>,
+    pub status: Mutex<Status>,
+    pub graphics: Plan,
+    pub recovered: AtomicBool,
 }
 
 impl AppState {
@@ -46,6 +51,7 @@ impl AppState {
         settings: DesktopSettings,
         settings_file: SettingsFile,
         data_dir: PathBuf,
+        graphics: Plan,
     ) -> Self {
         Self {
             client,
@@ -69,6 +75,9 @@ impl AppState {
             handoff: Mutex::new(None),
             action_handoff: Mutex::new(None),
             staged: Mutex::new(HashMap::new()),
+            status: Mutex::new(Status::Offline),
+            graphics,
+            recovered: AtomicBool::new(false),
         }
     }
 

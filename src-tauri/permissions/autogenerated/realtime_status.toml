@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-realtime-status"
+description = "Enables the realtime_status command without any pre-configured scope."
+commands.allow = ["realtime_status"]
+
+[[permission]]
+identifier = "deny-realtime-status"
+description = "Denies the realtime_status command without any pre-configured scope."
+commands.deny = ["realtime_status"]

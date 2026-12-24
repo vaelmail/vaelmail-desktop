@@ -24,6 +24,7 @@ const COMMANDS: &[&str] = &[
     "attachment_drag",
     "realtime_subscribe",
     "realtime_reconnect",
+    "realtime_status",
     "cache_open",
     "cache_hydrate",
     "cache_write",

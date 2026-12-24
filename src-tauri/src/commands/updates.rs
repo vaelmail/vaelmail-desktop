@@ -108,5 +108,6 @@ pub async fn updates_install(app: AppHandle, state: State<'_, AppState>) -> Resu
         )
         .await
         .map_err(|_| failure("The update could not be installed."))?;
+    crate::graphics::finish(&state.data_dir);
     app.restart()
 }

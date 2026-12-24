@@ -33,6 +33,7 @@
     "allow-attachment-drag",
     "allow-realtime-subscribe",
     "allow-realtime-reconnect",
+    "allow-realtime-status",
     "allow-cache-open",
     "allow-cache-hydrate",
     "allow-cache-write",

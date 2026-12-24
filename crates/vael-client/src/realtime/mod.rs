@@ -1,8 +1,10 @@
 mod connection;
 mod protocol;
 
+use std::panic::AssertUnwindSafe;
 use std::sync::Arc;
 
+use futures_util::FutureExt;
 use serde::Serialize;
 use serde_json::Value;
 use tokio::sync::{mpsc, oneshot, watch};
@@ -14,6 +16,8 @@ use crate::http::Client;
 use crate::routes;
 
 pub use protocol::{RpcResponse, Subscription};
+
+const RESTART_DELAY: Duration = Duration::from_secs(30);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -76,9 +80,21 @@ pub struct SocketCall {
 
 impl Realtime {
     pub fn start(client: Arc<Client>, events: mpsc::UnboundedSender<Event>) -> Self {
-        let (commands, inbox) = mpsc::unbounded_channel();
+        let (commands, mut inbox) = mpsc::unbounded_channel();
         let (state_tx, state) = watch::channel(TransportState::Down);
-        let task = tokio::spawn(connection::run(client, events, inbox, state_tx));
+        let task = tokio::spawn(async move {
+            loop {
+                let session = connection::run(client.clone(), &events, &mut inbox, &state_tx);
+                if AssertUnwindSafe(session).catch_unwind().await.is_ok() {
+                    return;
+                }
+                log::error!("the realtime connection failed unexpectedly, starting it again");
+                state_tx.send_replace(TransportState::Down);
+                let _ = events.send(Event::Status(Status::Polling));
+                let _ = events.send(Event::Refresh(None));
+                tokio::time::sleep(RESTART_DELAY).await;
+            }
+        });
         Self {
             commands,
             state,

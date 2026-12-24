@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::{SinkExt, StreamExt};
-use reqwest::header::{COOKIE, ORIGIN, USER_AGENT};
+use reqwest::header::{HeaderValue, COOKIE, ORIGIN, USER_AGENT};
 use serde_json::Value;
 use tokio::net::TcpStream;
 use tokio::sync::{mpsc, oneshot, watch};
@@ -16,9 +16,7 @@ use tokio_tungstenite::{client_async_tls_with_config, MaybeTlsStream, WebSocketS
 
 use super::protocol::{self, RpcResponse, Subscription};
 use super::{Command, Event, Status, TransportState};
-use crate::config::{
-    HEARTBEAT_WATCHDOG_SECS, ORIGIN as SITE_ORIGIN, REALTIME_URL, SOCKET_FRAME_LIMIT,
-};
+use crate::config::{self, HEARTBEAT_WATCHDOG_SECS, SOCKET_FRAME_LIMIT};
 use crate::http::{open_tunnel, Client};
 
 type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
@@ -104,9 +102,9 @@ impl Shared {
 }
 
 async fn connect(client: &Client) -> Result<Socket, SocketError> {
-    let mut request = REALTIME_URL.into_client_request()?;
+    let mut request = config::realtime_url().into_client_request()?;
     let headers = request.headers_mut();
-    headers.insert(ORIGIN, SITE_ORIGIN.parse().unwrap());
+    headers.insert(ORIGIN, HeaderValue::from_static(config::origin()));
     if let Ok(agent) = client.agent().parse() {
         headers.insert(USER_AGENT, agent);
     }
@@ -114,7 +112,8 @@ async fn connect(client: &Client) -> Result<Socket, SocketError> {
         headers.insert(COOKIE, cookie);
     }
     let proxy = client.tunnel_proxy();
-    let stream = open_tunnel(proxy.as_ref(), "vaelmail.com", 443)
+    let (host, port) = config::endpoint();
+    let stream = open_tunnel(proxy.as_ref(), &host, port)
         .await
         .map_err(|_| SocketError::ConnectionClosed)?;
     let config = WebSocketConfig::default()
@@ -387,14 +386,14 @@ fn backoff(attempt: u32) -> Duration {
 
 pub async fn run(
     client: Arc<Client>,
-    events: mpsc::UnboundedSender<Event>,
-    mut commands: mpsc::UnboundedReceiver<Command>,
-    state: watch::Sender<TransportState>,
+    events: &mpsc::UnboundedSender<Event>,
+    commands: &mut mpsc::UnboundedReceiver<Command>,
+    state: &watch::Sender<TransportState>,
 ) {
     let mut shared = Shared {
         client: client.clone(),
-        events,
-        state,
+        events: events.clone(),
+        state: state.clone(),
         subscriptions: Vec::new(),
         pending: HashMap::new(),
     };
@@ -408,7 +407,7 @@ pub async fn run(
         let exit = match connected {
             Ok(Ok(socket)) => {
                 attempt = 0;
-                serve(&mut shared, socket, &mut commands).await
+                serve(&mut shared, socket, commands).await
             }
             Ok(Err(error)) => {
                 if !matches!(error, SocketError::Http(_)) {
