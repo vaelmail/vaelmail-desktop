@@ -1,16 +1,23 @@
 <div align="center">
 
-<img src="src-tauri/icons/128x128@2x.png" width="96" alt="VaelMail">
+<img src="src-tauri/icons/128x128@2x.png" width="96" alt="">
 
 # VaelMail Desktop
 
-The [VaelMail](https://vaelmail.com) desktop app for Windows, macOS and Linux.
+Your [VaelMail](https://vaelmail.com) inbox, as an app for Windows, macOS and Linux.
 
-[Download](https://github.com/vaelmail/vaelmail-desktop/releases/latest) · [Website](https://vaelmail.com) · [Screenshots](#gallery) · [Architecture](docs/architecture.md)
+[Install](#install) · [Download](#download) · [Privacy](#privacy) · [Shortcuts](#shortcuts) · [Build it yourself](#build-it-yourself)
 
-<img src="docs/screenshots/mail.webp" alt="VaelMail Desktop showing the inbox">
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/mail-light.webp">
+  <img src="docs/screenshots/mail-dark.webp" alt="The VaelMail inbox with a message and its attachments open">
+</picture>
+
+<br><br>
 
 </div>
+
+VaelMail is email without a phone number: your account is a 16-digit number, and nobody asks for your name. This app puts the whole of vaelmail.com on your desktop, then adds what a browser tab can't do. It tells you when mail arrives, works offline, opens email links and lives in your tray.
 
 ## Install
 
@@ -20,29 +27,35 @@ The [VaelMail](https://vaelmail.com) desktop app for Windows, macOS and Linux.
 curl -fsSL https://vaelmail.com/desktop/install.sh | bash
 ```
 
-**Windows** (PowerShell)
+**Windows**, in PowerShell
 
 ```powershell
 irm https://vaelmail.com/desktop/install.ps1 | iex
 ```
 
-The script picks the right build for your system. Run it again to update, reinstall or remove VaelMail.
+The script picks the right build for your computer. Run it again to update, repair or remove VaelMail. If you'd rather not pipe a script into your shell, [read it first](install.sh) or [download the app yourself](#download).
+
+You need a VaelMail account. [Make one](https://vaelmail.com/register) on the website, then sign in here with your number.
 
 <details>
 <summary>Installer options</summary>
 
 <br>
 
-Pass options after `bash -s --`, for example `curl -fsSL https://vaelmail.com/desktop/install.sh | bash -s -- --uninstall`.
+On Linux and macOS, put options after `bash -s --`:
 
-| Option        | Effect                                                      |
+```bash
+curl -fsSL https://vaelmail.com/desktop/install.sh | bash -s -- --uninstall
+```
+
+| Option        | What it does                                                |
 | ------------- | ----------------------------------------------------------- |
-| `--yes`       | Use the defaults without asking                             |
+| `--yes`       | Use the defaults and ask nothing                            |
 | `--appimage`  | Linux only. Install the AppImage, no sudo needed            |
 | `--package`   | Linux only. Install the `.deb` or `.rpm`                    |
 | `--uninstall` | Remove VaelMail                                             |
 | `--purge`     | With `--uninstall`, also delete settings, cache and sign-in |
-| `--no-launch` | Don't open VaelMail after installing                        |
+| `--no-launch` | Don't open VaelMail afterwards                              |
 
 On Windows, `-Quiet` installs without the setup window and `-Uninstall` removes the app:
 
@@ -52,132 +65,259 @@ On Windows, `-Quiet` installs without the setup window and `-Uninstall` removes 
 
 </details>
 
-## Download
+## What it does
 
-| Platform                 | Installer                                                                                                                                                                                                                                                                                                                         | Portable                                                                                                                |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Windows 10/11, x64       | [.exe](https://github.com/vaelmail/vaelmail-desktop/releases/latest/download/VaelMail-windows-x64-setup.exe)                                                                                                                                                                                                                      | [.zip](https://github.com/vaelmail/vaelmail-desktop/releases/latest/download/VaelMail-windows-x64-portable.zip)         |
-| Windows 11, arm64        | [.exe](https://github.com/vaelmail/vaelmail-desktop/releases/latest/download/VaelMail-windows-arm64-setup.exe)                                                                                                                                                                                                                    | [.zip](https://github.com/vaelmail/vaelmail-desktop/releases/latest/download/VaelMail-windows-arm64-portable.zip)       |
-| macOS 11+, Apple silicon | [.dmg](https://github.com/vaelmail/vaelmail-desktop/releases/latest/download/VaelMail-macos-apple-silicon.dmg)                                                                                                                                                                                                                    | [.zip](https://github.com/vaelmail/vaelmail-desktop/releases/latest/download/VaelMail-macos-apple-silicon-portable.zip) |
-| macOS 11+, Intel         | [.dmg](https://github.com/vaelmail/vaelmail-desktop/releases/latest/download/VaelMail-macos-intel.dmg)                                                                                                                                                                                                                            | [.zip](https://github.com/vaelmail/vaelmail-desktop/releases/latest/download/VaelMail-macos-intel-portable.zip)         |
-| Linux, x64               | [AppImage](https://github.com/vaelmail/vaelmail-desktop/releases/latest/download/VaelMail-linux-x64.AppImage) · [.deb](https://github.com/vaelmail/vaelmail-desktop/releases/latest/download/VaelMail-linux-x64.deb) · [.rpm](https://github.com/vaelmail/vaelmail-desktop/releases/latest/download/VaelMail-linux-x64.rpm)       | [.tar.gz](https://github.com/vaelmail/vaelmail-desktop/releases/latest/download/VaelMail-linux-x64-portable.tar.gz)     |
-| Linux, arm64             | [AppImage](https://github.com/vaelmail/vaelmail-desktop/releases/latest/download/VaelMail-linux-arm64.AppImage) · [.deb](https://github.com/vaelmail/vaelmail-desktop/releases/latest/download/VaelMail-linux-arm64.deb) · [.rpm](https://github.com/vaelmail/vaelmail-desktop/releases/latest/download/VaelMail-linux-arm64.rpm) | [.tar.gz](https://github.com/vaelmail/vaelmail-desktop/releases/latest/download/VaelMail-linux-arm64-portable.tar.gz)   |
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/encrypted-light.webp">
+        <img src="docs/screenshots/encrypted-dark.webp" alt="A locked mailbox asking for the mailbox key">
+      </picture>
+      <h3>A mailbox only you can unlock</h3>
+      <p>Turn on encryption and your stored mail is locked with a key only you hold. Lock it when you walk away: every row goes blank until you type the key.</p>
+    </td>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/trackers-light.webp">
+        <img src="docs/screenshots/trackers-dark.webp" alt="A newsletter with one image and one tracker blocked">
+      </picture>
+      <h3>Senders can't watch you read</h3>
+      <p>Remote pictures stay off until you ask for them. Tracking pixels are blocked, and mail can't run code.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/fake-sender-light.webp">
+        <img src="docs/screenshots/fake-sender-dark.webp" alt="A fake PayPal message marked as possibly spoofed">
+      </picture>
+      <h3>Fake senders stand out</h3>
+      <p>Every message shows whether the sender checks out. If one looks like it's pretending to be your bank, the warning sits above the text.</p>
+    </td>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/search-light.webp">
+        <img src="docs/screenshots/search-dark.webp" alt="Searching for mara finds a message and a person">
+      </picture>
+      <h3>One search for everything</h3>
+      <p><kbd>Ctrl</kbd> <kbd>K</kbd> finds mail, people, aliases, folders and settings. On a Mac it's <kbd>Cmd</kbd> <kbd>K</kbd>.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/write-light.webp">
+        <img src="docs/screenshots/write-dark.webp" alt="Writing a message while the inbox stays open">
+      </picture>
+      <h3>Write without losing your place</h3>
+      <p>Messages open in a panel next to your inbox. Send now, send later, or take a message back in the seconds after you hit send.</p>
+    </td>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/aliases-light.webp">
+        <img src="docs/screenshots/aliases-dark.webp" alt="A list of aliases with a note on who writes to each">
+      </picture>
+      <h3>A different address for every site</h3>
+      <p>Make an alias, see who writes to it, and pause it when the spam starts. Your main address stays private.</p>
+    </td>
+  </tr>
+</table>
 
-The installers and the AppImage update themselves. `.deb` and `.rpm` update with a new package. Portable builds don't update. To upgrade one, replace the app and keep the `VaelMail Data` folder.
+Being a real app, it also does this:
 
-## Features
+- **New mail alerts.** Sender and subject stay hidden unless you choose to show them.
+- **Offline reading.** Recent mail is kept in an encrypted file. What you send offline leaves when you're back.
+- **Tray icon.** Close the window and VaelMail keeps running, with a mark when something is unread.
+- **Email links.** Make it your default mail app and `mailto:` links open a new message.
+- **Files by drag and drop,** into a message or out of one.
+- **Your own proxy,** including Tor over SOCKS5.
+- **Portable builds.** Run it from a USB stick. Everything stays in one folder next to the app.
+- **Crash recovery.** If the page crashes, it reloads by itself and you stay signed in.
 
-Everything from vaelmail.com is here: mail, contacts, aliases, domains, security, billing and export. The desktop app adds:
+<details>
+<summary>More pictures</summary>
 
-- **Notifications** for new mail, with or without a sound. Sender and subject stay hidden unless you turn them on.
-- **Tray icon** with an unread badge. Closing the window keeps the app running.
-- **Default mail app.** `mailto:` links open a new message.
-- **Fast with the mouse or the keyboard.** Quick actions on every row, drag mail onto a folder, one-key shortcuts, and changes show at once.
-- **Encrypted mailbox and OpenPGP.** Turn it on, lock and unlock it, and read and write sealed mail. Nothing readable stays on disk while it is on, unless you ask for it.
-- **Offline mode.** Recent mail sits in an encrypted cache. Mail sent offline goes out when you reconnect.
-- **Drag and drop** attachments in and out of messages.
-- **Proxy support**, including SOCKS5 for Tor.
-- **Recovers by itself.** If the web view crashes, the window reloads and keeps your place in the mailbox. On Linux the next start uses safer graphics.
-- **Portable mode** that runs from a USB stick and writes nothing to the registry or keychain.
-- **One search for everything.** <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>Cmd</kbd> <kbd>K</kbd> on a Mac) finds mail, people, aliases, folders, settings and actions. <kbd>Ctrl</kbd> <kbd>1</kbd> to <kbd>6</kbd> switch between Mail, Contacts, Aliases, Services, Account and Settings.
-- **Keeps working under heavy traffic.** When vaelmail.com asks for a security check, the app solves it in the background. During an attack it asks for a short code, or continues by itself after 30 seconds.
+<br>
 
-## Signing in
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/openpgp-light.webp">
+        <img src="docs/screenshots/openpgp-dark.webp" alt="A decrypted OpenPGP message">
+      </picture>
+      <br><sub>An OpenPGP message, decrypted on your computer</sub>
+    </td>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/account-light.webp">
+        <img src="docs/screenshots/account-dark.webp" alt="Account overview">
+      </picture>
+      <br><sub>Your account</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/settings-light.webp">
+        <img src="docs/screenshots/settings-dark.webp" alt="Settings for this computer">
+      </picture>
+      <br><sub>Settings for this computer</sub>
+    </td>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/sign-in-light.webp">
+        <img src="docs/screenshots/sign-in-dark.webp" alt="Sign-in screen">
+      </picture>
+      <br><sub>Signing in</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/security-check-light.webp">
+        <img src="docs/screenshots/security-check-dark.webp" alt="Security check with a short code">
+      </picture>
+      <br><sub>The security check during an attack on the site</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/setup.webp" alt="VaelMail Setup with the install options">
+      <br><sub>VaelMail Setup on Windows</sub>
+    </td>
+  </tr>
+</table>
 
-Sign in with your account number and an authenticator or recovery code. Create an account at [vaelmail.com](https://vaelmail.com/register).
-
-For passkeys, choose **Continue in browser**. The app shows a six-digit code. Check that the browser shows the same code, approve with your passkey, and the app signs in.
+</details>
 
 ## Privacy
 
-- The interface makes no network requests. All traffic goes through the Rust core, which only talks to vaelmail.com.
-- No analytics, no crash reports and no third-party requests. The update check against GitHub releases can be turned off.
-- The session token is stored in the system keychain.
-- The offline cache is an SQLCipher database with its key in the keychain. Signing out wipes it, and so does turning on the encrypted mailbox.
+- **It only talks to VaelMail.** The window can't reach the network at all. Every request goes through the Rust core, which connects to vaelmail.com and nowhere else. The one exception is the update check on GitHub, and you can turn that off.
+- **It doesn't report on you.** There are no analytics and no crash reports.
+- **Your sign-in is kept in the system keychain,** and so is the key to the offline copy of your mail. Signing out deletes that copy.
+- **An encrypted mailbox leaves nothing readable on disk.** Turning on encryption wipes the offline copy. You can allow a new one in the settings.
 
-## Build from source
+Encryption has limits worth knowing. It covers mail once it's stored. Our server still sees ordinary email as it arrives, and opens it to show it to you while your mailbox is unlocked. For mail that nobody in between can read, use OpenPGP, which the app supports for reading and writing.
 
-Requires Node 22, pnpm, stable Rust and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/).
+[How the app is built](docs/architecture.md) goes into the details.
+
+## Download
+
+|                         | Installer                                                       | Portable               |
+| ----------------------- | --------------------------------------------------------------- | ---------------------- |
+| **Windows** 10 and 11   | [.exe][win-x64]                                                 | [.zip][win-x64-zip]    |
+| **Windows** 11 on ARM   | [.exe][win-arm]                                                 | [.zip][win-arm-zip]    |
+| **macOS** Apple silicon | [.dmg][mac-arm]                                                 | [.zip][mac-arm-zip]    |
+| **macOS** Intel         | [.dmg][mac-intel]                                               | [.zip][mac-intel-zip]  |
+| **Linux** x64           | [AppImage][lin-x64] · [.deb][lin-x64-deb] · [.rpm][lin-x64-rpm] | [.tar.gz][lin-x64-tar] |
+| **Linux** ARM           | [AppImage][lin-arm] · [.deb][lin-arm-deb] · [.rpm][lin-arm-rpm] | [.tar.gz][lin-arm-tar] |
+
+You need macOS 11 or newer on a Mac. Older versions are on the [releases page](https://github.com/vaelmail/vaelmail-desktop/releases).
+
+The Windows and Mac apps and the AppImage update themselves. For a `.deb` or `.rpm`, run the install script again or install the new package. For a portable build, replace the app and keep the `VaelMail Data` folder.
+
+## Signing in
+
+Type your account number. If you've turned on two-step sign-in, add a code from your authenticator app or one of your backup codes.
+
+If you use a passkey, choose **Continue in browser**. The app and the browser both show a six-digit code. If they match, approve with your passkey and the app signs you in.
+
+## Shortcuts
+
+| Keys                                         | Action                                               |
+| -------------------------------------------- | ---------------------------------------------------- |
+| <kbd>Ctrl</kbd> <kbd>K</kbd>                 | Search everything                                    |
+| <kbd>J</kbd> / <kbd>K</kbd>                  | Next and previous message                            |
+| <kbd>C</kbd>                                 | Write a message                                      |
+| <kbd>E</kbd>                                 | Archive                                              |
+| <kbd>/</kbd>                                 | Search mail                                          |
+| <kbd>G</kbd> then <kbd>I</kbd>               | Go to the inbox                                      |
+| <kbd>Ctrl</kbd> <kbd>1</kbd> to <kbd>6</kbd> | Mail, Contacts, Aliases, Services, Account, Settings |
+
+The full list is in Settings, under Keyboard. You can turn the one-key shortcuts off there too.
+
+## Build it yourself
+
+You need Node 22, pnpm, stable Rust and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/).
 
 ```bash
 pnpm install
 pnpm tauri dev      # run the app
-pnpm tauri build    # build installers for this platform
-pnpm dev            # interface only, in a browser, with sample data
+pnpm tauri build    # build installers for your system
+pnpm dev            # just the interface, in a browser, with sample mail
 ```
 
-Checks to run before a change:
-
-```bash
-pnpm lint && pnpm typecheck && pnpm test && pnpm check:comments
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
-```
-
-Run the real app against a local server with a sample mailbox, without an account:
+To run the real app without an account, start the local server with its sample mailbox:
 
 ```bash
 pnpm dev:server
 VAEL_DEV_ORIGIN=http://127.0.0.1:4010 pnpm tauri dev --features dev-origin
 ```
 
-On Linux, `pnpm test:native` drives the real app through signing in, reading, sending and encryption. It needs `webkit2gtk-driver`, `gnome-keyring` and `dbus-x11`, and a build with `cargo build -p vaelmail-desktop --features tauri/custom-protocol,dev-origin`. The `dev-origin` feature is off in releases, which only ever talk to vaelmail.com.
+Release builds leave `dev-origin` out, so they can't be pointed at another server.
 
 <details>
-<summary>Project layout</summary>
+<summary>Checks</summary>
 
 <br>
 
-| Path                  | Contents                                             |
-| --------------------- | ---------------------------------------------------- |
-| `src`                 | React interface: app shell, views, mail, account     |
-| `src/styles`          | Design system: tokens, controls, shell, pages        |
-| `src/lib/bridge`      | Typed calls from the interface into Rust             |
-| `src/lib/bridge/mock` | Sample mailbox for the preview, tests and dev server |
-| `crates/vael-client`  | HTTP and WebSocket client, session, edge challenge   |
-| `crates/vael-store`   | Keychain, encrypted cache, settings                  |
-| `src-tauri`           | Tauri 2 app: commands, tray, notifications, updater  |
-| `installer`           | VaelMail Setup, the installer app around each bundle |
-| `install.sh`          | Installer for Linux and macOS                        |
-| `install.ps1`         | Installer for Windows                                |
+```bash
+pnpm lint && pnpm typecheck && pnpm test && pnpm check:comments
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace --lib
+```
 
-Pushing a `vX.Y.Z` tag makes GitHub Actions build, sign and publish a release for every platform.
+On Linux, one more test drives the real app through signing in, reading, sending and encryption. It needs `webkit2gtk-driver`, `gnome-keyring` and `dbus-x11`:
+
+```bash
+pnpm build
+cargo build -p vaelmail-desktop --features tauri/custom-protocol,dev-origin
+pnpm test:native
+```
 
 </details>
 
-## Gallery
+<details>
+<summary>Where things are</summary>
 
-<table>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/mail-light.webp" alt="Inbox in the light theme"><br><sub>Light theme</sub></td>
-    <td width="50%"><img src="docs/screenshots/compose.webp" alt="Writing a message in the compose panel"><br><sub>Writing a message</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/go-to-anything.webp" alt="Search for mail, people and settings"><br><sub>One search for everything, <kbd>Ctrl</kbd> <kbd>K</kbd></sub></td>
-    <td width="50%"><img src="docs/screenshots/aliases.webp" alt="Aliases"><br><sub>Aliases</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/account.webp" alt="Account overview"><br><sub>Account</sub></td>
-    <td width="50%"><img src="docs/screenshots/app-settings.webp" alt="Settings for this computer"><br><sub>Settings for this computer</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/sign-in.webp" alt="Sign-in screen"><br><sub>Sign in</sub></td>
-    <td width="50%"><img src="docs/screenshots/security-check.webp" alt="Security check shown during heavy traffic"><br><sub>Security check during heavy traffic</sub></td>
-  </tr>
-</table>
+<br>
 
-**VaelMail Setup**, the Windows installer. macOS and Linux have their own versions.
+| Path                  | What's in it                                    |
+| --------------------- | ----------------------------------------------- |
+| `src`                 | The interface, in React                         |
+| `src/styles`          | Colors, controls and layout                     |
+| `src/lib/bridge`      | Typed calls from the interface into Rust        |
+| `src/lib/bridge/mock` | The sample mailbox                              |
+| `crates/vael-client`  | HTTP, live updates and the session              |
+| `crates/vael-store`   | Keychain, encrypted cache and settings          |
+| `src-tauri`           | The app itself: commands, tray, alerts, updates |
+| `installer`           | VaelMail Setup                                  |
+| `install.sh`          | Install script for Linux and macOS              |
+| `install.ps1`         | Install script for Windows                      |
 
-<table>
-  <tr>
-    <td width="33%"><img src="docs/screenshots/setup.webp" alt="VaelMail Setup, install options"></td>
-    <td width="33%"><img src="docs/screenshots/setup-progress.webp" alt="VaelMail Setup installing"></td>
-    <td width="33%"><img src="docs/screenshots/setup-done.webp" alt="VaelMail Setup finished"></td>
-  </tr>
-</table>
+To publish a release, raise the version and run the Release workflow, or push a `vX.Y.Z` tag. GitHub Actions builds and signs every platform, then publishes.
+
+</details>
 
 ## License
 
-Source-available under the [PolyForm Strict License 1.0.0](LICENSE). Personal and noncommercial use is allowed. Copying, redistribution, modification and commercial use need written permission.
+You can read the source and use the app for personal, noncommercial purposes under the [PolyForm Strict License 1.0.0](LICENSE). Copying, changing, redistributing or selling it needs written permission.
 
-Icons by [Phosphor](https://phosphoricons.com). Third-party licenses are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Icons by [Phosphor](https://phosphoricons.com). Other licenses are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+[win-x64]: https://github.com/vaelmail/vaelmail-desktop/releases/latest/download/VaelMail-windows-x64-setup.exe
+[win-x64-zip]: https://github.com/vaelmail/vaelmail-desktop/releases/latest/download/VaelMail-windows-x64-portable.zip
+[win-arm]: https://github.com/vaelmail/vaelmail-desktop/releases/latest/download/VaelMail-windows-arm64-setup.exe
+[win-arm-zip]: https://github.com/vaelmail/vaelmail-desktop/releases/latest/download/VaelMail-windows-arm64-portable.zip
+[mac-arm]: https://github.com/vaelmail/vaelmail-desktop/releases/latest/download/VaelMail-macos-apple-silicon.dmg
+[mac-arm-zip]: https://github.com/vaelmail/vaelmail-desktop/releases/latest/download/VaelMail-macos-apple-silicon-portable.zip
+[mac-intel]: https://github.com/vaelmail/vaelmail-desktop/releases/latest/download/VaelMail-macos-intel.dmg
+[mac-intel-zip]: https://github.com/vaelmail/vaelmail-desktop/releases/latest/download/VaelMail-macos-intel-portable.zip
+[lin-x64]: https://github.com/vaelmail/vaelmail-desktop/releases/latest/download/VaelMail-linux-x64.AppImage
+[lin-x64-deb]: https://github.com/vaelmail/vaelmail-desktop/releases/latest/download/VaelMail-linux-x64.deb
+[lin-x64-rpm]: https://github.com/vaelmail/vaelmail-desktop/releases/latest/download/VaelMail-linux-x64.rpm
+[lin-x64-tar]: https://github.com/vaelmail/vaelmail-desktop/releases/latest/download/VaelMail-linux-x64-portable.tar.gz
+[lin-arm]: https://github.com/vaelmail/vaelmail-desktop/releases/latest/download/VaelMail-linux-arm64.AppImage
+[lin-arm-deb]: https://github.com/vaelmail/vaelmail-desktop/releases/latest/download/VaelMail-linux-arm64.deb
+[lin-arm-rpm]: https://github.com/vaelmail/vaelmail-desktop/releases/latest/download/VaelMail-linux-arm64.rpm
+[lin-arm-tar]: https://github.com/vaelmail/vaelmail-desktop/releases/latest/download/VaelMail-linux-arm64-portable.tar.gz
