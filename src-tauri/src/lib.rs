@@ -2,6 +2,7 @@ mod badge;
 mod commands;
 mod deeplink;
 mod events;
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod graphics;
 mod jumplist;
 mod lifecycle;
@@ -10,6 +11,7 @@ mod mailbox;
 mod notify;
 mod portable;
 mod protocols;
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod recovery;
 mod state;
 mod tray;
