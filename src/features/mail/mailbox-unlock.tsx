@@ -94,8 +94,7 @@ export function MailboxUnlock() {
         </button>
       </div>
       <p id={id + "-help"} className="wm-muted">
-        Your mail is locked with a key only you have. Enter your mailbox key to read it in this
-        browser.
+        Your mail is locked with a key only you have. Enter your mailbox key to read it here.
       </p>
       <form
         onSubmit={(e) => {
@@ -143,10 +142,10 @@ export function MailboxUnlock() {
         )}
         <div className="wm-modal-actions">
           <Button disabled={busy} onClick={dismiss}>
-            not now
+            Not now
           </Button>
           <Button primary busy={busy} type="submit" disabled={!key.trim()}>
-            unlock
+            Unlock
           </Button>
         </div>
       </form>

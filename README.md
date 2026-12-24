@@ -69,14 +69,17 @@ The installers and the AppImage update themselves. `.deb` and `.rpm` update with
 
 Everything from vaelmail.com is here: mail, contacts, aliases, domains, security, billing and export. The desktop app adds:
 
-- **Notifications** for new mail. Sender and subject stay hidden unless you turn them on.
+- **Notifications** for new mail, with or without a sound. Sender and subject stay hidden unless you turn them on.
 - **Tray icon** with an unread badge. Closing the window keeps the app running.
 - **Default mail app.** `mailto:` links open a new message.
+- **Fast with the mouse or the keyboard.** Quick actions on every row, drag mail onto a folder, one-key shortcuts, and changes show at once.
+- **Encrypted mailbox and OpenPGP.** Turn it on, lock and unlock it, and read and write sealed mail. Nothing readable stays on disk while it is on, unless you ask for it.
 - **Offline mode.** Recent mail sits in an encrypted cache. Mail sent offline goes out when you reconnect.
 - **Drag and drop** attachments in and out of messages.
 - **Proxy support**, including SOCKS5 for Tor.
+- **Recovers by itself.** If the web view crashes, the window reloads and keeps your place in the mailbox. On Linux the next start uses safer graphics.
 - **Portable mode** that runs from a USB stick and writes nothing to the registry or keychain.
-- **Go to anything.** <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>Cmd</kbd> <kbd>K</kbd> on a Mac) opens any folder, page or action. <kbd>Ctrl</kbd> <kbd>1</kbd> to <kbd>6</kbd> switch between Mail, Contacts, Aliases, Services, Account and Settings.
+- **One search for everything.** <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>Cmd</kbd> <kbd>K</kbd> on a Mac) finds mail, people, aliases, folders, settings and actions. <kbd>Ctrl</kbd> <kbd>1</kbd> to <kbd>6</kbd> switch between Mail, Contacts, Aliases, Services, Account and Settings.
 - **Keeps working under heavy traffic.** When vaelmail.com asks for a security check, the app solves it in the background. During an attack it asks for a short code, or continues by itself after 30 seconds.
 
 ## Signing in
@@ -90,7 +93,7 @@ For passkeys, choose **Continue in browser**. The app shows a six-digit code. Ch
 - The interface makes no network requests. All traffic goes through the Rust core, which only talks to vaelmail.com.
 - No analytics, no crash reports and no third-party requests. The update check against GitHub releases can be turned off.
 - The session token is stored in the system keychain.
-- The offline cache is an SQLCipher database with its key in the keychain. Signing out wipes it.
+- The offline cache is an SQLCipher database with its key in the keychain. Signing out wipes it, and so does turning on the encrypted mailbox.
 
 ## Build from source
 
@@ -111,23 +114,32 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
+Run the real app against a local server with a sample mailbox, without an account:
+
+```bash
+pnpm dev:server
+VAEL_DEV_ORIGIN=http://127.0.0.1:4010 pnpm tauri dev --features dev-origin
+```
+
+On Linux, `pnpm test:native` drives the real app through signing in, reading, sending and encryption. It needs `webkit2gtk-driver`, `gnome-keyring` and `dbus-x11`, and a build with `cargo build -p vaelmail-desktop --features tauri/custom-protocol,dev-origin`. The `dev-origin` feature is off in releases, which only ever talk to vaelmail.com.
+
 <details>
 <summary>Project layout</summary>
 
 <br>
 
-| Path                 | Contents                                             |
-| -------------------- | ---------------------------------------------------- |
-| `src`                | React interface: app shell, views, mail, account     |
-| `src/lib/bridge`     | Typed calls from the interface into Rust             |
-| `crates/vael-client` | HTTP and WebSocket client, session, edge challenge   |
-| `crates/vael-store`  | Keychain, encrypted cache, settings                  |
-| `src-tauri`          | Tauri 2 app: commands, tray, notifications, updater  |
-| `installer`          | VaelMail Setup, the installer app around each bundle |
-| `install.sh`         | Installer for Linux and macOS                        |
-| `install.ps1`        | Installer for Windows                                |
-
-`src/styles/vael98` is generated from the web app by `pnpm sync:styles`. Edit the styles there.
+| Path                  | Contents                                             |
+| --------------------- | ---------------------------------------------------- |
+| `src`                 | React interface: app shell, views, mail, account     |
+| `src/styles`          | Design system: tokens, controls, shell, pages        |
+| `src/lib/bridge`      | Typed calls from the interface into Rust             |
+| `src/lib/bridge/mock` | Sample mailbox for the preview, tests and dev server |
+| `crates/vael-client`  | HTTP and WebSocket client, session, edge challenge   |
+| `crates/vael-store`   | Keychain, encrypted cache, settings                  |
+| `src-tauri`           | Tauri 2 app: commands, tray, notifications, updater  |
+| `installer`           | VaelMail Setup, the installer app around each bundle |
+| `install.sh`          | Installer for Linux and macOS                        |
+| `install.ps1`         | Installer for Windows                                |
 
 Pushing a `vX.Y.Z` tag makes GitHub Actions build, sign and publish a release for every platform.
 
@@ -141,12 +153,12 @@ Pushing a `vX.Y.Z` tag makes GitHub Actions build, sign and publish a release fo
     <td width="50%"><img src="docs/screenshots/compose.webp" alt="Writing a message in the compose panel"><br><sub>Writing a message</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/go-to-anything.webp" alt="Go to anything palette"><br><sub>Go to anything, <kbd>Ctrl</kbd> <kbd>K</kbd></sub></td>
+    <td width="50%"><img src="docs/screenshots/go-to-anything.webp" alt="Search for mail, people and settings"><br><sub>One search for everything, <kbd>Ctrl</kbd> <kbd>K</kbd></sub></td>
     <td width="50%"><img src="docs/screenshots/aliases.webp" alt="Aliases"><br><sub>Aliases</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/account.webp" alt="Account overview"><br><sub>Account</sub></td>
-    <td width="50%"><img src="docs/screenshots/app-settings.webp" alt="App settings for notifications"><br><sub>App settings</sub></td>
+    <td width="50%"><img src="docs/screenshots/app-settings.webp" alt="Settings for this computer"><br><sub>Settings for this computer</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/sign-in.webp" alt="Sign-in screen"><br><sub>Sign in</sub></td>
@@ -168,4 +180,4 @@ Pushing a `vX.Y.Z` tag makes GitHub Actions build, sign and publish a release fo
 
 Source-available under the [PolyForm Strict License 1.0.0](LICENSE). Personal and noncommercial use is allowed. Copying, redistribution, modification and commercial use need written permission.
 
-The Vael98 look uses [98.css](https://github.com/jdan/98.css) and [Phosphor icons](https://phosphoricons.com). Third-party licenses are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Icons by [Phosphor](https://phosphoricons.com). Third-party licenses are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

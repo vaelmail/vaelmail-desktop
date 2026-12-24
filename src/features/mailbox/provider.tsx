@@ -11,7 +11,8 @@ import { toast } from "sonner";
 import { BootScreen } from "@/app/boot";
 import { api, ApiError, bridge, on } from "@/lib/bridge";
 import { useConnection } from "@/features/connection/store";
-import { encryptionStatus } from "@/lib/encryption/api";
+import { encryptionQueryKey, encryptionStatus } from "@/lib/encryption/api";
+import { onMailboxLock } from "@/lib/encryption/lock-state";
 import { useTheme } from "@/lib/theme";
 import { SettingsWriter, type SaveSnapshot } from "@/lib/mail/settings-writer";
 import type { Bootstrap, Draft, Settings } from "@/lib/mail/types";
@@ -172,22 +173,43 @@ function MailboxGate({ children }: { children: ReactNode }) {
     generation.current = mailboxGeneration;
   }, [mailboxId, mailboxGeneration, client]);
 
+  const encryption = useQuery({
+    queryKey: encryptionQueryKey,
+    queryFn: ({ signal }) => encryptionStatus(signal),
+    enabled: !!mailboxId,
+    staleTime: 60_000,
+    retry: 1,
+  });
+  const cacheable = encryption.isSuccess
+    ? encryption.data && encryption.data.state !== "off"
+      ? "encrypted"
+      : "plain"
+    : null;
+
   useEffect(() => {
-    if (!mailboxId) return;
+    if (!mailboxId || !cacheable) return;
     let stop: (() => void) | undefined;
     let cancelled = false;
-    void (async () => {
-      const encrypted = await encryptionStatus()
-        .then((status) => !!status && status.state !== "off")
-        .catch(() => false);
-      const opened = await bridge.cache.open(mailboxId, encrypted).catch(() => false);
-      if (opened && !cancelled) stop = startPersistence(client);
-    })();
+    void bridge.cache
+      .open(mailboxId, cacheable === "encrypted")
+      .catch(() => false)
+      .then((opened) => {
+        if (opened && !cancelled) stop = startPersistence(client);
+      });
     return () => {
       cancelled = true;
       stop?.();
     };
-  }, [mailboxId, client]);
+  }, [mailboxId, cacheable, client]);
+
+  useEffect(
+    () =>
+      onMailboxLock(() => {
+        client.removeQueries({ queryKey: ["thread"] });
+        void client.resetQueries({ queryKey: ["mail"] });
+      }),
+    [client],
+  );
 
   useMailSubscriptions(!!mailboxId);
   useActivityPing(mailboxGeneration ?? 0);

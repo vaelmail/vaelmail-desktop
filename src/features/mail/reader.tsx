@@ -17,7 +17,8 @@ import {
   TrashIcon,
   UsersIcon,
 } from "@phosphor-icons/react";
-import { download } from "@/lib/mail/client";
+import { ApiError, download } from "@/lib/mail/client";
+import { isMailboxLockedFailure, openUnlockPrompt } from "@/lib/encryption/lock-state";
 import { type Attachment, type MailAction, type Message, type Recipient } from "@/lib/mail/types";
 import { useMail } from "@/features/mailbox/context";
 import { mailScope, threadOptions } from "@/lib/mail/queries";
@@ -28,7 +29,7 @@ import { SecondSender } from "./alias-watch";
 import { MessageContent } from "./message-content";
 import { detectPgp } from "@/lib/encryption/pgp-mime";
 import { CodeCopy } from "./code-copy";
-import { Button, Dropdown, Failure, IconButton, Modal, Skeleton } from "@/ui/controls";
+import { Button, Dropdown, Empty, Failure, IconButton, Modal, Skeleton } from "@/ui/controls";
 import { bridge } from "@/lib/bridge";
 
 const attachmentPath = (id: string) => "/api/webmail/attachments/" + id;
@@ -175,7 +176,18 @@ export function Reader({
         <IconButton label="Back to the list" onClick={back}>
           <ArrowLeftIcon size={19} />
         </IconButton>
-        <Failure error={loadError(q.error)} retry={() => void q.refetch()} />
+        {isMailboxLockedFailure(
+          q.error instanceof ApiError ? q.error.status : 0,
+          q.error instanceof ApiError ? q.error.detail : null,
+        ) ? (
+          <Empty title="This message is locked" description="Your mailbox key opens it.">
+            <Button primary onClick={openUnlockPrompt}>
+              Unlock
+            </Button>
+          </Empty>
+        ) : (
+          <Failure error={loadError(q.error)} retry={() => void q.refetch()} />
+        )}
       </section>
     );
   const c = q.data,

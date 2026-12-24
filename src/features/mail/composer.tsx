@@ -61,7 +61,7 @@ export default function ComposeWindow({ id }: { id: string }) {
     return (
       <div className="wm wm-compose-state">
         <Failure error={query.error} retry={() => void query.refetch()} />
-        <Button onClick={() => useWorkspace.getState().closeDraft(id)}>close</Button>
+        <Button onClick={() => useWorkspace.getState().closeDraft(id)}>Close</Button>
       </div>
     );
   }

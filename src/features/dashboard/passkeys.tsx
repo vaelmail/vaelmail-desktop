@@ -73,7 +73,7 @@ export function Passkeys() {
       setError(
         failure instanceof Error
           ? failure.message
-          : "could not change passkeys. refresh account status before retrying.",
+          : "We could not change your passkeys. Check again in a moment.",
       );
     } finally {
       flight.current = false;
@@ -92,10 +92,10 @@ export function Passkeys() {
       >
         <div className="da-setting-row">
           <div>
-            <h3>manage on vaelmail.com</h3>
+            <h3>Add one on the website</h3>
             <p>
-              passkeys are tied to the vaelmail.com website, so new passkeys are added there. you
-              can review and remove them here.
+              A passkey belongs to vaelmail.com, so you make it there. Here you can see and remove
+              yours.
             </p>
           </div>
           <Button
@@ -103,7 +103,7 @@ export function Passkeys() {
               void bridge.files.openExternal("https://vaelmail.com/dashboard/security")
             }
           >
-            open vaelmail.com
+            Open vaelmail.com
           </Button>
         </div>
         {keys.map((key) => (
@@ -124,7 +124,7 @@ export function Passkeys() {
         ))}
         {loaded && keys.length === 0 && (
           <p className="da-empty-message" role="status">
-            no passkeys registered yet.
+            No passkeys yet. A passkey lets your own device confirm it is you.
           </p>
         )}
         {!loaded && !error && (
@@ -134,7 +134,7 @@ export function Passkeys() {
         )}
         <InlineError message={!target ? error : ""} />
       </AccountSection>
-      <AccountDialog open={!!target} onClose={close} title="remove passkey?">
+      <AccountDialog open={!!target} onClose={close} title="Remove this passkey?">
         <form
           className="wm-form"
           onSubmit={(event) => {
@@ -144,8 +144,8 @@ export function Passkeys() {
         >
           <p>
             {lastFactor
-              ? "this is your final second factor. removing it disables two-factor authentication and deletes your recovery codes. sign-in will require only your account number."
-              : "this passkey will stop working. your other enabled factors remain available."}
+              ? "This is your only second lock. Without it, two-step sign-in turns off and your backup codes are deleted. Your account number alone opens your account."
+              : "This passkey will stop working. Your other ways to confirm still work."}
           </p>
           <label className="da-checkbox">
             <input
@@ -154,7 +154,7 @@ export function Passkeys() {
               onChange={(event) => setAcknowledged(event.target.checked)}
               disabled={busy}
             />
-            i understand the effect of removing this passkey
+            I understand what happens when I remove it
           </label>
           <VerificationFields
             number={number}
@@ -167,7 +167,7 @@ export function Passkeys() {
           <InlineError message={error} />
           <DialogActions>
             <Button disabled={busy} onClick={close}>
-              cancel
+              Cancel
             </Button>
             <Button
               danger
@@ -177,7 +177,7 @@ export function Passkeys() {
               }
               onClick={() => void remove()}
             >
-              remove passkey
+              Remove passkey
             </Button>
           </DialogActions>
         </form>

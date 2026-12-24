@@ -1116,3 +1116,24 @@
   position: absolute;
   right: 4px;
 }
+
+.wm-reader > .wm-icon {
+  align-self: flex-start;
+  margin: 8px 10px;
+}
+
+.wm-unlock-panel form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wm-unlock-panel label {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.wm-unlock-panel .wm-modal-actions {
+  margin-top: 12px;
+}

@@ -160,7 +160,7 @@ export function useCheckout({
         setStorageReady(true);
       } catch {
         setError(
-          "Your browser is blocking storage for this site. Allow it, then start the payment.",
+          "VaelMail could not keep a note of this payment. Restart the app, then start the payment.",
         );
       }
     });

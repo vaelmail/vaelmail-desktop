@@ -23,6 +23,7 @@ export type Seed = {
   verdict?: Authenticity["verdict"];
   warnings?: string[];
   outgoing?: boolean;
+  contentType?: string;
   replies?: { from: Recipient; html: string; minutes: number; outgoing?: boolean }[];
 };
 

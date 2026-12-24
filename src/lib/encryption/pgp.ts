@@ -67,7 +67,7 @@ export async function relockPrivateKey(
 export async function inspectPublicKey(armored: string) {
   const openpgp = await loadOpenPgp();
   const key = await openpgp.readKey({ armoredKey: armored.trim() });
-  if (key.isPrivate()) throw new Error("this is a private key. paste only the public key.");
+  if (key.isPrivate()) throw new Error("This is a private key. Paste only the public key.");
   return {
     fingerprint: key.getFingerprint().toUpperCase(),
     emails: key.getUserIDs(),
@@ -79,7 +79,7 @@ function unlockedOwnKey(): Promise<OpenPgp.PrivateKey> {
   ownKey ||= (async () => {
     const [openpgp, secret] = await Promise.all([loadOpenPgp(), pgpSecret()]);
     if (!secret.privateKey)
-      throw new Error("your OpenPGP key is not available. reload and try again.");
+      throw new Error("Your OpenPGP key is not here. Restart the app and try again.");
     const locked = await openpgp.readPrivateKey({ armoredKey: secret.privateKey });
     return openpgp.decryptKey({ privateKey: locked, passphrase: secret.passphrase });
   })();
@@ -127,7 +127,7 @@ export async function decryptStoredMessage(input: {
   const armored =
     (input.source ? findArmoredMessage(parseMime(bytesToBinary(input.source))) : null) ||
     (input.fallbackText ? armoredFromText(input.fallbackText) : null);
-  if (!armored) throw new Error("no OpenPGP message was found in this email");
+  if (!armored) throw new Error("There is no OpenPGP message in this mail.");
   const [openpgp, privateKey, senderKey] = await Promise.all([
     loadOpenPgp(),
     unlockedOwnKey(),
@@ -208,7 +208,8 @@ export async function buildEncryptedMime(input: {
     unlockedOwnKey(),
     recipientKeys(input.recipients),
   ]);
-  if (found.missing.length) throw new Error("no OpenPGP key for " + found.missing.join(", "));
+  if (found.missing.length)
+    throw new Error("There is no OpenPGP key for " + found.missing.join(", "));
   const inner = buildInnerEntity({
     text: input.text,
     html: input.html,

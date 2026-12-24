@@ -130,7 +130,7 @@ export function MessageContent({
                 throw new Error(image.message || "image unavailable");
               }
               if (current.bytes + image.size > 25_000_000)
-                throw new Error("this message reached the image loading limit");
+                throw new Error("This message has too many pictures to show them all.");
               current.bytes += image.size;
               const value = image.dataUrl;
               current.assets = { ...current.assets, [r?.id ?? ""]: value };

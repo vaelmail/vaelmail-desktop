@@ -38,7 +38,7 @@ export type WindowAction =
   | { type: "reset" }
   | { type: "clear" };
 
-const layoutKey = "vael98-layout-v2";
+const layoutKey = "vael-layout-v3";
 const snapThreshold = 768;
 
 export function initialDesktop(): DesktopState {

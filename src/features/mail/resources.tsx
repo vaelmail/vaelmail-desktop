@@ -292,7 +292,11 @@ function GenericResourcesPanel({
                       "wm-avatar " + (collection === "labels" && "color" in row ? row.color : "")
                     }
                   >
-                    {collection === "contacts" ? initials(name) : <span className="wm-dot" />}
+                    {collection === "contacts" ? (
+                      initials(name)
+                    ) : (
+                      <span className={"wm-dot " + ("color" in row ? row.color : "")} />
+                    )}
                   </span>
                   <button type="button" className="wm-resource-name" onClick={() => setEdit(row)}>
                     <strong>{name}</strong>

@@ -27,7 +27,7 @@ fn failure() -> ClientError {
 
 fn ensure_open(state: &AppState) {
     let mut guard = state.cache.lock().unwrap();
-    if guard.is_some() || !state.settings().cache.enabled || !vael_store::secrets::available() {
+    if guard.is_some() || !vael_store::secrets::available() {
         return;
     }
     let Ok(account) = std::fs::read_to_string(last_account_path(state)) else {
@@ -38,10 +38,19 @@ fn ensure_open(state: &AppState) {
     }
 }
 
+fn discard(state: &AppState) {
+    ensure_open(state);
+    if let Some(cache) = state.cache.lock().unwrap().take() {
+        cache.destroy();
+    }
+    let _ = std::fs::remove_file(last_account_path(state));
+}
+
 #[tauri::command(async)]
 pub fn cache_open(state: State<'_, AppState>, mailbox_id: String, encrypted: bool) -> bool {
     let settings = state.settings();
     if !settings.cache.enabled || (encrypted && !settings.cache.encrypted_mailboxes) {
+        discard(&state);
         return false;
     }
     if !vael_store::secrets::available() {
@@ -67,7 +76,9 @@ pub fn cache_open(state: State<'_, AppState>, mailbox_id: String, encrypted: boo
 
 #[tauri::command(async)]
 pub fn cache_hydrate(state: State<'_, AppState>) -> Hydrated {
-    ensure_open(&state);
+    if state.settings().cache.enabled {
+        ensure_open(&state);
+    }
     let guard = state.cache.lock().unwrap();
     let entries = guard
         .as_ref()

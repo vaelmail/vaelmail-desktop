@@ -17,7 +17,7 @@ export function FirstInbox({ address, real }: { address: string; real: boolean }
       await navigator.clipboard.writeText(address);
       setCopied(true);
     } catch {
-      toast.error("Your browser blocked copying. Select the address and copy it yourself.");
+      toast.error("We could not copy it. Select the address and copy it yourself.");
     }
   }
   async function test() {

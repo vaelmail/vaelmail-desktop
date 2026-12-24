@@ -50,7 +50,7 @@ function lastMinutes(seed: Seed): number {
   return seed.replies?.at(-1)?.minutes ?? seed.minutes;
 }
 
-function itemOf(entry: Entry): MailItem {
+function itemOf(entry: Entry, locked: boolean): MailItem {
   const { seed } = entry;
   return {
     id: seed.id,
@@ -71,10 +71,11 @@ function itemOf(entry: Entry): MailItem {
     senderDomain: seed.from.email.split("@")[1] ?? "",
     categories: seed.categories ?? [],
     ...(seed.code ? { detectedCode: { value: seed.code, messageId: seed.id + "-m1" } } : {}),
+    ...(locked ? { locked, subject: "", preview: "", sender: { email: "" } } : {}),
   };
 }
 
-export function listMail(params: URLSearchParams) {
+export function listMail(params: URLSearchParams, locked = false) {
   const view = params.get("view") || "inbox";
   const query = (params.get("query") ?? "").toLowerCase();
   const items = [...mail.values()]
@@ -102,7 +103,7 @@ export function listMail(params: URLSearchParams) {
         .toLowerCase()
         .includes(query),
     )
-    .map(itemOf)
+    .map((entry) => itemOf(entry, locked))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   if (params.get("sort") === "oldest") items.reverse();
   return { items, total: items.length, nextCursor: null };
@@ -179,6 +180,9 @@ export function conversation(id: string): Conversation | null {
     createdAt: iso(minutes),
     render: index === 1 ? renderOf(seed) : renderOf({ ...seed, html, designed: false, css: "" }),
     ...(outgoing ? {} : { authenticity: authenticity(seed) }),
+    ...(seed.contentType
+      ? { mime: { contentType: seed.contentType, imported: false, messageId: `<${id}@example>` } }
+      : {}),
     ...(seed.code && index === 1
       ? { detectedCode: { value: seed.code, messageId: `${id}-m1` } }
       : {}),
@@ -228,6 +232,7 @@ export const bootstrap: Bootstrap = {
     settings: {
       ...defaultSettings,
       previews: true,
+      defaultIdentity: "i1",
       desktopNotifications: true,
       theme: previewTheme,
     },

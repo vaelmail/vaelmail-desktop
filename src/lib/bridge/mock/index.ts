@@ -12,6 +12,7 @@ import {
   payOptions,
   securityEvents,
 } from "./data";
+import { encryptionRoutes, lockedReply, mailboxLocked, sourceOf } from "./encryption";
 import { seeds } from "./messages";
 
 type Args = Record<string, unknown> | undefined;
@@ -20,7 +21,6 @@ type Reply = { status: number; value: unknown };
 const frames = new Map<string, string>();
 const drafts = new Map<string, Draft>();
 const undo = new Map<string, () => void>();
-const encryption = { state: "off", unlocked: true };
 let sequence = 0;
 
 const picture =
@@ -184,8 +184,9 @@ function webmail(parts: string[], query: string, method: string, body: unknown):
     case "bootstrap":
       return respond(200, structuredClone({ ...bootstrap, counts: counts() }));
     case "mail":
-      return respond(200, listMail(new URLSearchParams(query)));
+      return respond(200, listMail(new URLSearchParams(query), mailboxLocked()));
     case "threads": {
+      if (mailboxLocked()) return lockedReply;
       const value = conversation(decodeURIComponent(id));
       return value ? respond(200, value) : missing();
     }
@@ -230,24 +231,10 @@ function webmail(parts: string[], query: string, method: string, body: unknown):
   }
 }
 
-function encryptionRoutes(action: string): Reply {
-  if (action === "unlock") encryption.unlocked = true;
-  if (action === "lock") encryption.unlocked = false;
-  return respond(200, {
-    state: encryption.state,
-    unlocked: encryption.unlocked,
-    unlockRequired: encryption.state === "enabled" && !encryption.unlocked,
-    migrate: { total: 0, done: 0 },
-    pgp: null,
-    backupRetentionDays: 7,
-    imapClients: 0,
-  });
-}
-
-function accountRoutes(parts: string[], method: string): Reply {
+function accountRoutes(parts: string[], method: string, body: unknown): Reply {
   const [area = "", action = ""] = parts;
   if (!area) return respond(200, method === "GET" ? account : { ok: true });
-  if (area === "encryption") return encryptionRoutes(action);
+  if (area === "encryption") return encryptionRoutes(action, body);
   if (area === "security-checkup") return respond(200, { items: checkup });
   if (area === "security-events") return respond(200, { events: securityEvents });
   if (area === "inactivity") return respond(200, { months: null });
@@ -266,7 +253,7 @@ export function mockRequest(args: Args): Reply {
   const [route = "", query = ""] = path.split("?");
   const [, area = "", ...parts] = route.split("/").filter(Boolean);
   if (area === "webmail") return webmail(parts, query, method, args?.body);
-  if (area === "account") return accountRoutes(parts, method);
+  if (area === "account") return accountRoutes(parts, method, args?.body);
   if (route === "/api/billing/options") {
     return respond(200, { options: payOptions, checkoutEnabled: true });
   }
@@ -290,6 +277,8 @@ export function mockArrive(): void {
 }
 
 export function mockAsset(path: string): { type: string; base64: string } | null {
+  const source = /^\/api\/webmail\/messages\/([^/]+)\/source$/.exec(path)?.[1];
+  if (source) return { type: "message/rfc822", base64: btoa(sourceOf(source) ?? "") };
   const pixel =
     "iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mNk+M9Qz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC";
   if (!/^\/api\/webmail\/(sender-icon|messages\/[^/]+\/resources|attachments\/)/.test(path)) {
@@ -327,6 +316,10 @@ const replies: Record<string, (args: Args) => unknown> = {
   session_action_passkey_poll: () => ({ kind: "waiting" }),
   attachment_drag: () => false,
   api_request: mockRequest,
+  api_bytes: (args) => {
+    const asset = mockAsset(String(args?.path));
+    return Uint8Array.from(atob(asset?.base64 ?? ""), (char) => char.charCodeAt(0)).buffer;
+  },
   api_image: () => ({
     ok: true,
     code: "",

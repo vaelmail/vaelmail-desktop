@@ -5,7 +5,7 @@ import tseslint from "typescript-eslint";
 import unusedImports from "eslint-plugin-unused-imports";
 
 export default tseslint.config(
-  { ignores: ["dist", "target", "src-tauri", "crates", "src/styles/vael98"] },
+  { ignores: ["dist", "target", "src-tauri", "crates"] },
   {
     files: ["**/*.{ts,tsx}"],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],

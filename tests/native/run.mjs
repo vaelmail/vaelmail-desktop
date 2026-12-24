@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { launch } from "./driver.mjs";
 
@@ -14,6 +14,8 @@ const rows = "document.querySelectorAll('.wm-mail-hit')";
 const heading = "document.querySelector('.wm-subject-heading h1')?.innerText";
 const unread =
   "Number(document.querySelector('.vx-nav-item[aria-label^=Inbox] .vx-nav-count')?.innerText ?? 0)";
+
+const data = (page) => join(page.home, ".local/share/com.vaelmail.desktop");
 
 function check(condition, message) {
   if (!condition) throw new Error(message);
@@ -117,6 +119,56 @@ const steps = {
         `${label} with ${expected}`,
       );
     }
+  },
+  async "encrypts the mailbox and opens a sealed message"(page) {
+    const cached = () => readdirSync(data(page)).some((name) => /^cache-.*\.db$/.test(name));
+    for (let i = 0; i < 40 && !cached(); i += 1) await page.wait(100);
+    check(cached(), "the offline copy was never written");
+    await page.click(".vx-nav-foot button", "Settings");
+    await page.click(".wm-settings-nav a", "Password and sign-in");
+    await page.click(
+      "#setting-mailbox-encryption input[role=switch], #setting-mailbox-encryption .wm-switch",
+    );
+    await page.until("return !!document.querySelector('.wm-dialog [name=accountKey]')", "the form");
+    await page.type(".wm-dialog [name=accountKey]", "1234567890123456");
+    await page.type(".wm-dialog [name=factor]", "123456");
+    await page.click(".wm-dialog button", "Show my mailbox key");
+    const groups = await page.until(
+      `const found = [...document.querySelectorAll('.da-mailbox-key code')].map((group) => group.textContent.trim());
+       return found.length === 8 && found`,
+      "the mailbox key",
+    );
+    await page.click(".wm-dialog button", "I saved it");
+    await page.type(".wm-dialog [name=group3]", groups[2]);
+    await page.type(".wm-dialog [name=group7]", groups[6]);
+    await page.click(".wm-dialog .da-checkbox input");
+    await page.click(".wm-dialog button", "Turn on");
+    await page.until("return !document.querySelector('.wm-dialog')", "encryption to be on", 30_000);
+    for (let i = 0; i < 40 && cached(); i += 1) await page.wait(100);
+    check(!cached(), "readable mail stayed on disk after encryption was turned on");
+
+    await page.click(".vx-nav-item", "Inbox");
+    await page.click(".wm-list-heading button", "Check for mail");
+    await page.click(".wm-mail-hit", "Where the spare key is");
+    await page.until(
+      "return document.querySelector('.wm-pgp-message')?.innerText.includes('under the blue pot')",
+      "the decrypted text",
+      20_000,
+    );
+
+    await page.click(".vx-identity");
+    await page.click(".wm-menu-item", "Lock the mailbox");
+    await page.until(
+      `return ![...document.querySelectorAll('.vx-view:not([hidden])')]
+         .some((view) => view.innerText.includes('blue pot'))`,
+      "the text to go away",
+    );
+    await page.until(`return ${rows}[0]?.innerText.includes('Locked')`, "locked rows");
+    await page.click(".wm-mail-hit", "Locked");
+    await page.until("return !!document.querySelector('.wm-unlock-input input')", "the prompt");
+    await page.type(".wm-unlock-input input", groups.join("-").toLowerCase());
+    await page.click(".wm-unlock-panel button", "Unlock");
+    await page.until(`return ${rows}[0]?.innerText.includes('Mara')`, "mail after unlocking");
   },
   async "logs no crash"(page) {
     const bad = page

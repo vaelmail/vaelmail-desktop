@@ -63,7 +63,7 @@ const scopeLabels: Record<string, string> = {
   smtp: "Send only",
 };
 function sessionName(session: { name: string; current: boolean }) {
-  if (session.current) return "This browser";
+  if (session.current) return "This computer";
   return session.name === "telegram" ? "Telegram" : "Another browser";
 }
 function recoveryFile(codes: string[]) {
@@ -731,7 +731,7 @@ export function ProductionSecurity() {
               </>
             )}
             {flow === "session" && (
-              <p>{target?.label} will be signed out. This browser stays signed in.</p>
+              <p>{target?.label} will be signed out. This computer stays signed in.</p>
             )}
             <InlineError message={error} />
             <DialogActions>

@@ -463,7 +463,7 @@ export function MailboxEncryption() {
                   <>
                     <p>
                       Next you see your new mailbox key once. Save it. We never keep it. Your
-                      OpenPGP key is made in this browser for your main address only. Your aliases
+                      OpenPGP key is made on this computer for your main address only. Your aliases
                       are never on it.
                     </p>
                     {imapClients > 0 && (
@@ -606,7 +606,7 @@ export function MailboxEncryption() {
             {step === "done" && (
               <>
                 <p role="status">
-                  Your new mailbox key works now. This browser stays unlocked. Other browsers need
+                  Your new mailbox key works now. This computer stays unlocked. Other devices need
                   the new key. Mail apps are disconnected.
                 </p>
                 <p className="da-small">{doneNote}</p>
@@ -807,7 +807,7 @@ function EncryptionExplainer({
               <tr>
                 <th scope="row">OpenPGP mail in this webmail</th>
                 <td>Not available</td>
-                <td>End-to-end, only in your browser</td>
+                <td>End-to-end, only on your own devices</td>
               </tr>
               <tr>
                 <th scope="row">OpenPGP without JavaScript</th>
@@ -924,7 +924,7 @@ function DisableExplainer({
             <p>
               {status.unlocked
                 ? "You need it to read the OpenPGP mail you already have."
-                : "Unlock this browser to save it first."}
+                : "Unlock this computer to save it first."}
             </p>
           </div>
           <Button disabled={!status.unlocked} onClick={onExport}>
@@ -966,7 +966,7 @@ function EncryptionDisabling({
         {!status.unlocked ? (
           <>
             <p className="da-small">
-              This browser is locked. Unlock with your mailbox key to go on and to read the rest.
+              This computer is locked. Unlock with your mailbox key to go on and to read the rest.
             </p>
             <Button primary onClick={openUnlockPrompt}>
               <LockSimpleOpenIcon size={16} aria-hidden />
@@ -1008,7 +1008,7 @@ function EncryptionOn({
       <div className="da-setting-row">
         <div>
           <h3>
-            {migrating ? "Encrypting your mail" : "This browser"}{" "}
+            {migrating ? "Encrypting your mail" : "This computer"}{" "}
             <span className={"da-status-pill" + (status.unlocked ? " enabled" : "")}>
               {status.unlocked ? (
                 <LockSimpleOpenIcon size={13} aria-hidden />
@@ -1020,7 +1020,7 @@ function EncryptionOn({
           </h3>
           <p>
             {status.unlocked
-              ? "This browser can read your mail. Lock it when you walk away."
+              ? "This computer can read your mail. Lock it when you walk away."
               : "Your mail stays locked until you unlock it with your mailbox key."}
           </p>
         </div>

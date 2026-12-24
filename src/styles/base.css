@@ -191,7 +191,7 @@ kbd {
   transform: none;
 }
 
-[data-sonner-toaster] {
+:root [data-sonner-toaster][data-sonner-theme] {
   --normal-bg: var(--raised);
   --normal-text: var(--text);
   --normal-border: var(--line-strong);

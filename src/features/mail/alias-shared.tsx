@@ -22,6 +22,18 @@ import { useMail } from "@/features/mailbox/context";
 import { ClosingTime, closingText, closingTime } from "./closing-time";
 import { Button, IconButton } from "@/ui/controls";
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const ruleWords: Record<string, string> = {
+  from: "Sender",
+  to: "Sent to",
+  subject: "Subject",
+  attachment: "Attached file",
+  read: "Mark as read",
+  star: "Add a star",
+  label: "Add a label",
+  move: "Move to a folder",
+  archive: "Archive",
+  spam: "Mark as spam",
+};
 const nameRules =
   "Use 3 to 32 letters, numbers, dots or dashes. Start and end with a letter or number.";
 type Fields = {
@@ -590,8 +602,8 @@ export function ResourceForm({
                     })
                   }
                 >
-                  <option value="all">all conditions match</option>
-                  <option value="any">any condition matches</option>
+                  <option value="all">All of these are true</option>
+                  <option value="any">Any of these is true</option>
                 </VaelSelect>
               </label>
               <div className="wm-rule-group">
@@ -614,7 +626,9 @@ export function ResourceForm({
                       }
                     >
                       {["from", "to", "subject", "attachment"].map((f) => (
-                        <option key={f}>{f}</option>
+                        <option key={f} value={f}>
+                          {ruleWords[f]}
+                        </option>
                       ))}
                     </VaelSelect>
                     <input
@@ -669,7 +683,9 @@ export function ResourceForm({
                       }
                     >
                       {["read", "star", "label", "move", "archive", "spam"].map((t) => (
-                        <option key={t}>{t}</option>
+                        <option key={t} value={t}>
+                          {ruleWords[t]}
+                        </option>
                       ))}
                     </VaelSelect>
                     {["label", "move"].includes(a.type) && (
@@ -683,7 +699,7 @@ export function ResourceForm({
                           )
                         }
                       >
-                        <option value="">choose {a.type === "label" ? "label" : "folder"}</option>
+                        <option value="">Choose a {a.type === "label" ? "label" : "folder"}</option>
                         {data.resources[a.type === "label" ? "labels" : "folders"].map((r) => (
                           <option key={r.id} value={r.id}>
                             {r.name}

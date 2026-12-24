@@ -34,12 +34,16 @@
   font-size: 1rem;
 }
 
-.wm-settings-body .wm-resource-embedded .wm-page-heading :is(h1, h2) {
+.wm-settings[data-settings-page="rules"] .wm-resource-embedded .wm-page-heading :is(h1, h2) {
   display: none;
 }
 
-.wm-settings-body .wm-resource-embedded + * {
-  margin-top: 24px;
+.wm-settings-body > div + div > .wm-resource-embedded {
+  margin-top: 34px;
+}
+
+.wm-setting-row + div > .wm-resource-embedded {
+  margin-top: 28px;
 }
 
 .wm-resource-filter {
@@ -251,8 +255,7 @@
   font-size: 0.8125rem;
 }
 
-.wm-alias-closes,
-.wm-closing {
+.wm-alias-closes {
   color: var(--warn) !important;
 }
 
@@ -356,11 +359,36 @@ button.wm-service-entry {
 
 .wm-service-alias {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 8px 0;
+  gap: 8px;
+  padding: 12px 0;
   border-top: 1px solid var(--line);
+}
+
+.wm-service-alias > span {
+  display: flex;
+  flex: 1 1 calc(100% - 50px);
+  flex-direction: column;
+}
+
+.wm-service-alias small {
+  color: var(--muted);
+}
+
+.wm-closing {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wm-closing p {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.wm-rule-line > .wm-icon {
+  font-size: 1.125rem;
 }
 
 .wm-domain-detail {
@@ -1116,4 +1144,22 @@ button.wm-service-entry {
   font-size: 0.71875rem;
   text-align: left;
   white-space: pre-wrap;
+}
+
+.wm-plugin-copy label {
+  font-weight: 620;
+}
+
+.wm-plugin-copy details {
+  margin-top: 4px;
+  font-size: 0.78125rem;
+}
+
+.wm-shortcut-help section {
+  margin-bottom: 22px;
+}
+
+.wm-nav-label {
+  color: var(--accent);
+  font-size: 0.875rem;
 }

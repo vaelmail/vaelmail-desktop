@@ -27,7 +27,7 @@ export function AttachmentPreview({ file }: { file: Attachment }) {
     const load = async () => {
       try {
         const bytes = await apiBytes("/api/webmail/attachments/" + file.id).catch(() => {
-          throw new Error("this attachment could not be loaded");
+          throw new Error("We could not load this file.");
         });
         if (controller.signal.aborted) return;
         if (file.type === "text/plain") {
