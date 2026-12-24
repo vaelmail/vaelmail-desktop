@@ -13,59 +13,57 @@ import type { Settings } from "@/lib/mail/types";
 const plugins = [
   {
     key: "stripTrackingLinks",
-    title: "strip tracking links",
+    title: "Strip tracking links",
     group: "reading",
     icon: LinkBreakIcon,
-    description: "Remove utm_*, fbclid, gclid and other known tracking parameters while you read.",
+    description: "Takes the known tracking tags out of links while you read.",
     details:
-      "Your original email stays intact. Signed links are preserved to avoid breaking access. Cleaning parameters does not bypass tracking redirects.",
+      "The mail itself stays as it is. Signed links are left alone so they keep working. A link that goes through a tracking page first still does.",
   },
   {
     key: "blockTrackingPixels",
-    title: "block tracking pixels",
+    title: "Block tracking pixels",
     group: "reading",
     icon: ShieldCheckIcon,
-    description:
-      "Keep identifiable tracking images blocked, even when you load other message images.",
+    description: "Keeps tracking pictures blocked, even when you load the other pictures.",
     details:
-      "Checks tiny or hidden remote images and known beacon paths. Some trackers look like ordinary images, so all remote images still need your permission.",
+      "Looks for tiny or hidden pictures and known tracking addresses. Some trackers look like normal pictures, so all pictures still wait for your permission.",
   },
   {
     key: "warnSuspiciousLinks",
-    title: "warn about suspicious links",
+    title: "Warn about suspicious links",
     group: "reading",
     icon: WarningDiamondIcon,
-    description: "Check the actual destination before opening a misleading link.",
+    description: "Tells you when a link goes somewhere else than it says.",
     details:
-      "Warns about mismatched visible domains and confusing internationalized hostnames. This is a local check, not a guarantee that a website is safe.",
+      "Compares the address you see with the real one, and spots letters that only look alike. It happens on this computer. It cannot promise that a website is safe.",
   },
   {
     key: "stripMetadata",
-    title: "strip metadata",
+    title: "Strip metadata",
     group: "sending",
     icon: FileLockIcon,
-    description:
-      "Remove identifying file properties from supported images, PDFs and documents before sending.",
+    description: "Removes hidden details from photos, PDFs and documents before you send them.",
     details:
-      "Supports JPEG, PNG, WebP, GIF, TIFF, AVIF, PDF, DOCX, XLSX, PPTX, ODT, ODS and ODP. Documents may lose comments and editing information. Signed, encrypted or unsupported files need an explicit choice to send their original. Visible content and filenames are not redacted.",
+      "Supports JPEG, PNG, WebP, GIF, TIFF, AVIF, PDF, DOCX, XLSX, PPTX, ODT, ODS and ODP. Documents may lose comments and editing notes. For signed, encrypted or other files you decide each time. What people can see in the file, and its name, stay.",
   },
   {
     key: "attachmentReminder",
-    title: "missing attachment reminder",
+    title: "Missing attachment reminder",
     group: "sending",
     icon: PaperclipIcon,
-    description: "Get a gentle reminder when you mention an attachment but haven't added one.",
+    description: "Reminds you when you write about a file but did not add one.",
     details:
-      "Checks English attachment phrases in your new message, without counting quoted replies or signatures. You can always choose to send anyway.",
+      "Looks for English words about files in what you wrote, not in quotes or signatures. You can always send anyway.",
   },
   {
     key: "addTrackingPixel",
-    title: "add tracking pixel",
+    title: "Add tracking pixel",
     group: "sending",
     icon: EyeIcon,
-    description: "Add a Vael-managed pixel to new messages and show a Seen badge in Sent.",
+    description: "Shows in Sent when a message was probably opened.",
     details:
-      "Off by default, with a separate choice in each message. One pixel per message stays active for 90 days. Only its first request time is saved. Image proxies and security scanners can trigger Seen; blocked images can hide opens. No recipient IP, location or device history is stored. Plain-text messages cannot carry a pixel.",
+      "Off to start, and you choose again in each message. It works for 90 days and only keeps the time of the first opening. Mail apps and scanners can set it off by mistake, and blocked pictures hide an opening. We keep no IP address, place or device. It does not work in plain text.",
   },
 ] as const;
 
@@ -74,12 +72,12 @@ export function PluginsPanel() {
   return (
     <div className="wm-plugins">
       <p className="wm-plugin-intro">
-        Small tools for more control over your mail. Your choices sync across devices.
+        Extra checks for your mail. Your choices count on all your devices.
       </p>
       {(["reading", "sending"] as const).map((group) => (
         <section className="wm-plugin-group" key={group} aria-labelledby={`plugins-${group}`}>
           <h2 id={`plugins-${group}`}>
-            {group === "reading" ? "reading protection" : "sending tools"}
+            {group === "reading" ? "While you read" : "Before you send"}
           </h2>
           {plugins
             .filter((p) => p.group === group)
@@ -92,7 +90,7 @@ export function PluginsPanel() {
                   <label htmlFor={`plugin-${key}`}>{title}</label>
                   <p id={`plugin-${key}-description`}>{description}</p>
                   <details>
-                    <summary>details</summary>
+                    <summary>Details</summary>
                     <p>{details}</p>
                   </details>
                 </div>
@@ -115,8 +113,7 @@ export function PluginsPanel() {
         </section>
       ))}
       <p className="wm-settings-note">
-        Message sanitization and isolation are always on. Plugins never bypass your image
-        permissions.
+        Messages can never run code. That is always on, and no choice here changes it.
       </p>
     </div>
   );

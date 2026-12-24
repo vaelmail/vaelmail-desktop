@@ -1,0 +1,422 @@
+.vx-compose-dock {
+  position: absolute;
+  z-index: 60;
+  right: 24px;
+  bottom: 0;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: flex-end;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.vx-compose-panel {
+  display: flex;
+  flex-direction: column;
+  width: min(580px, calc(100vw - 320px));
+  height: min(620px, calc(100vh - 110px));
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-bottom: 0;
+  border-radius: 16px 16px 0 0;
+  background: var(--pane);
+  box-shadow: var(--shadow-float);
+  pointer-events: auto;
+  animation: unfold 260ms var(--ease);
+}
+
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: translateY(36px);
+  }
+}
+
+.vx-compose-panel[data-state="collapsed"] {
+  width: 260px;
+  height: 42px;
+}
+
+.vx-compose-dock:has([data-state="docked"] ~ [data-state="docked"]) [data-state="docked"] {
+  width: min(480px, calc((100vw - 340px) / 2));
+}
+
+.vx-compose-dock[data-large] {
+  inset: 0 var(--gap) var(--gap) 0;
+  justify-content: center;
+  border-radius: var(--radius-pane);
+  background: var(--scrim);
+  pointer-events: auto;
+}
+
+.vx-compose-panel[data-state="large"] {
+  align-self: center;
+  width: min(940px, 100% - 48px);
+  height: calc(100% - 48px);
+  border-bottom: 1px solid var(--line-strong);
+  border-radius: 16px;
+}
+
+.vx-compose-dock[data-large] > :not([data-state="large"]) {
+  display: none;
+}
+
+.vx-compose-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex: none;
+  height: 42px;
+  padding: 0 6px 0 16px;
+  background: var(--raised);
+}
+
+.vx-compose-panel[data-attention] .vx-compose-head {
+  box-shadow: inset 0 2px var(--warn);
+}
+
+.vx-compose-title {
+  overflow: hidden;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vx-compose-actions {
+  display: flex;
+}
+
+.vx-compose-error,
+.wm-compose-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 16px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 0.8125rem;
+}
+
+.vx-compose-body {
+  flex: 1;
+  min-height: 0;
+}
+
+.wm-compose,
+.wm-compose-state {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.wm-compose-state {
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+}
+
+.wm-compose-scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 18px 16px;
+}
+
+.wm-compose-from,
+.wm-recipient-row,
+.wm-compose-subject {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  border-bottom: 1px solid var(--line);
+}
+
+.wm-compose-from label,
+.wm-recipient-row > label,
+.wm-compose-subject > span {
+  flex: none;
+  width: 54px;
+  color: var(--faint);
+  font-size: 0.8125rem;
+}
+
+.wm-compose-from .vael-select {
+  min-width: 0;
+  margin: 0 auto 0 -9px;
+  min-height: 30px;
+  padding: 2px 8px;
+  border-color: transparent;
+  background: transparent;
+}
+
+.wm-compose-from .wm-button {
+  min-height: 26px;
+  padding: 0 9px;
+  border-color: transparent;
+  background: none;
+  color: var(--faint);
+  font-size: 0.75rem;
+}
+
+.wm-compose-from .wm-button[aria-expanded="true"] {
+  background: var(--soft);
+  color: var(--accent);
+}
+
+.wm-compose :is(.wm-compose-subject, .wm-recipient-input) input:not([type="checkbox"]) {
+  flex: 1;
+  min-width: 120px;
+  width: auto;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.wm-compose-subject input {
+  font-weight: 600;
+}
+
+.wm-recipient-input {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 5px 0;
+}
+
+.wm-recipient-input > .wm-field-error {
+  flex-basis: 100%;
+}
+
+.wm-recipient-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  height: 26px;
+  padding: 0 4px 0 10px;
+  border-radius: 99px;
+  background: var(--soft);
+  font-size: 0.8125rem;
+  font-weight: 560;
+}
+
+.wm-recipient-chip.picked {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.wm-recipient-chip .wm-icon,
+.wm-recipient-chip button {
+  min-width: 20px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+}
+
+.wm-recipient-suggestions [role="option"] {
+  display: flex;
+  flex-direction: column;
+  padding: 7px 10px;
+  border-radius: var(--radius-small);
+}
+
+.wm-recipient-suggestions [role="option"] small {
+  color: var(--muted);
+}
+
+.wm-recipient-suggestions [role="option"][data-highlighted] {
+  background: var(--hover);
+}
+
+.wm-compose-scroll > div:has(> .wm-editor) {
+  display: flex;
+  flex: 1;
+  min-height: 160px;
+}
+
+.wm-editor {
+  flex: 1;
+  padding: 16px 0;
+  font-size: 0.9375rem;
+  line-height: 1.65;
+  user-select: text;
+  cursor: text;
+}
+
+.wm-editor:focus-visible {
+  outline: none;
+}
+
+.wm-editor > * + * {
+  margin-top: 0.7em;
+}
+
+.wm-editor :is(ul, ol) {
+  padding-left: 1.4em;
+}
+
+.wm-editor ul {
+  list-style: disc;
+}
+
+.wm-editor blockquote {
+  margin: 0.7em 0;
+  padding-left: 14px;
+  border-left: 3px solid var(--line-strong);
+  color: var(--muted);
+}
+
+.wm-editor img {
+  max-width: 100%;
+  border-radius: 8px;
+}
+
+.wm-editor p.is-editor-empty:first-child::before,
+.wm-editor p.is-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--faint);
+  pointer-events: none;
+}
+
+.wm .wm-compose textarea.wm-plain-editor,
+.wm-compose textarea.wm-plain-editor {
+  flex: 1;
+  min-height: 200px;
+  padding: 16px 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  resize: none;
+  font-family: var(--mono);
+  font-size: 0.875rem;
+}
+
+.wm-compose-note {
+  padding: 0 18px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.wm-compose-files .wm-compose-note {
+  padding: 0;
+}
+
+.wm-compose-format {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  margin: 0 14px;
+  padding: 4px;
+  border-radius: 11px;
+  background: var(--raised);
+}
+
+.wm-compose-format .wm-icon[aria-pressed="true"] {
+  background: var(--soft-strong);
+  color: var(--accent);
+}
+
+.wm-save-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  padding-right: 8px;
+  color: var(--faint);
+  font-size: 0.75rem;
+}
+
+.wm-compose-plugins {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  flex: none;
+  padding: 10px 18px 2px;
+  color: var(--muted);
+  font-size: 0.78125rem;
+}
+
+.wm-compose-plugins label,
+.wm-compose-pgp {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.wm-compose-plugins input[type="checkbox"]:not(.wm-switch) {
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+}
+
+.wm-compose-pgp-hint {
+  color: var(--warn);
+}
+
+.wm-compose-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  padding: 10px 14px 14px;
+}
+
+.wm-compose-footer .wm-row {
+  gap: 6px;
+}
+
+.wm-compose-footer .wm-button.primary {
+  min-width: 92px;
+}
+
+.wm-compose-tool,
+.wm-compose-more {
+  border-color: transparent !important;
+  background: transparent;
+}
+
+.wm-compose-more {
+  padding: 0 10px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+@media (max-width: 1180px) {
+  .wm-compose-tool span {
+    display: none;
+  }
+}
+
+.vx-time-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vx-time-choices button {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.wm-metadata-choice {
+  padding: 14px;
+  border-radius: var(--radius);
+  background: var(--raised);
+}

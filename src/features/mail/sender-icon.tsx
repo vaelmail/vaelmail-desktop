@@ -20,6 +20,8 @@ import {
   type Icon,
 } from "@phosphor-icons/react";
 import { initials, type Recipient } from "@/lib/mail/types";
+import { assetUrl } from "@/lib/bridge/asset-url";
+import { native } from "@/lib/bridge/invoke";
 import { useMail } from "@/features/mailbox/context";
 
 const services: { domains: string[]; icon: Icon; tone: string }[] = [
@@ -68,7 +70,7 @@ const services: { domains: string[]; icon: Icon; tone: string }[] = [
   { domains: ["spotify.com"], icon: SpotifyLogoIcon, tone: "sage" },
   { domains: ["paypal.com"], icon: PaypalLogoIcon, tone: "blue" },
   {
-    domains: ["microsoft.com", "accountprotection.microsoft.com", "outlook.com"],
+    domains: ["microsoft.com", "accountprotection.microsoft.com"],
     icon: MicrosoftOutlookLogoIcon,
     tone: "blue",
   },
@@ -85,7 +87,7 @@ export function SenderIcon({
   const { data } = useMail();
   const [loaded, setLoaded] = useState("");
   const source =
-    data.mailbox.settings.favicons && (messageId || serviceId)
+    native && data.mailbox.settings.favicons && (messageId || serviceId)
       ? "/api/webmail/sender-icon?" + (serviceId ? "service=" + serviceId : "message=" + messageId)
       : "";
   const domain = sender.email.split("@").at(-1)?.toLowerCase() || "";
@@ -98,10 +100,10 @@ export function SenderIcon({
       {source && (
         <img
           key={source}
-          src={source}
+          src={assetUrl(source)}
           alt=""
           referrerPolicy="no-referrer"
-          onLoad={() => setLoaded(source)}
+          onLoad={(event) => event.currentTarget.naturalWidth > 1 && setLoaded(source)}
           className={loaded === source ? "loaded" : ""}
         />
       )}

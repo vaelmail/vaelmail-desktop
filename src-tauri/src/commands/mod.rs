@@ -1,5 +1,6 @@
 pub mod api;
 pub mod cache;
+pub mod clipboard;
 pub mod desktop;
 pub mod drag;
 pub mod files;

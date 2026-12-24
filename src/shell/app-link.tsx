@@ -1,4 +1,5 @@
 import type { ComponentProps, MouseEvent } from "react";
+import { bridge } from "@/lib/bridge";
 import { resolveApplication } from "@/lib/desktop/registry";
 import { openHref } from "./store";
 import { useWindow, useWindowLocation } from "./window-context";
@@ -20,7 +21,10 @@ export function AppLink({ href, onClick, ...props }: ComponentProps<"a"> & { hre
         if (event.defaultPrevented || !plainClick(event)) return;
         event.preventDefault();
         const target = resolveApplication(href);
-        if (!target) return;
+        if (!target) {
+          void bridge.files.openExternal(new URL(href, "https://vaelmail.com").href);
+          return;
+        }
         if (target.appId === appId && !instanceId) void navigate(href);
         else void openHref(href);
       }}

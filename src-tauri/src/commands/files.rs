@@ -60,7 +60,31 @@ pub(crate) async fn fetch_to(
             status: response.status().as_u16(),
         });
     }
-    let mut file = tokio::fs::File::create(target)
+    let partial = partial_path(target);
+    let written = write_chunks(response, &partial).await;
+    let finished = match written {
+        Ok(()) => tokio::fs::rename(&partial, target)
+            .await
+            .map_err(|_| io_failure()),
+        Err(error) => Err(error),
+    };
+    if finished.is_err() {
+        let _ = tokio::fs::remove_file(&partial).await;
+    }
+    finished
+}
+
+fn partial_path(target: &std::path::Path) -> PathBuf {
+    let mut name = target.file_name().unwrap_or_default().to_owned();
+    name.push(".part");
+    target.with_file_name(name)
+}
+
+async fn write_chunks(
+    response: reqwest::Response,
+    path: &std::path::Path,
+) -> Result<(), ClientError> {
+    let mut file = tokio::fs::File::create(path)
         .await
         .map_err(|_| io_failure())?;
     let mut chunks = response.bytes_stream();

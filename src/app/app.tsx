@@ -1,7 +1,6 @@
 import { useEffect, type ReactNode } from "react";
-import { Toaster } from "sonner";
+import { Toaster, toast } from "sonner";
 import { bridge } from "@/lib/bridge";
-import { RetroThemeScope } from "@/ui/retro98";
 import { useTheme } from "@/lib/theme";
 import { MailboxProvider } from "@/features/mailbox/provider";
 import { OutboxRunner } from "@/features/mailbox/outbox";
@@ -15,21 +14,18 @@ import { PasskeyPrompt } from "@/shell/passkey-prompt";
 import { TitleBar } from "@/shell/title-bar";
 import { ResizeEdges } from "@/shell/window-controls";
 import { BootScreen } from "./boot";
-import { interceptExternalLinks } from "./external-links";
+import { interceptLinks } from "./external-links";
 import { SignIn } from "./sign-in/sign-in";
 import { useSession, watchSession } from "./session";
 
 function Bare({ children }: { children: ReactNode }) {
-  const resolved = useTheme((state) => state.resolved);
   return (
-    <RetroThemeScope theme={resolved === "light" ? "light" : "graphite"}>
-      <div className="vx-app vx-bare">
-        <ResizeEdges />
-        <TitleBar title="" />
-        <div className="vx-bare-body">{children}</div>
-        <VerificationDialog />
-      </div>
-    </RetroThemeScope>
+    <div className="vx-app vx-bare">
+      <ResizeEdges />
+      <TitleBar />
+      <div className="vx-bare-body">{children}</div>
+      <VerificationDialog />
+    </div>
   );
 }
 
@@ -43,7 +39,15 @@ export function App() {
     const stop = watchSession();
     const stopVerification = watchVerification();
     const stopErrors = watchErrors();
-    void refresh().finally(() => void bridge.desktop.ready().catch(() => undefined));
+    void refresh().finally(
+      () =>
+        void bridge.desktop
+          .ready()
+          .then((recovered) => {
+            if (recovered) toast.info("VaelMail had to reload this window. Your mail is safe.");
+          })
+          .catch(() => undefined),
+    );
     return () => {
       stop();
       stopVerification();
@@ -51,7 +55,7 @@ export function App() {
     };
   }, [refresh]);
 
-  useEffect(() => interceptExternalLinks(), []);
+  useEffect(() => interceptLinks(), []);
 
   useEffect(() => {
     if (phase === "signedOut") useDesktop.getState().dispatch({ type: "clear" });
@@ -79,7 +83,7 @@ export function App() {
       <VerificationDialog />
       <PasskeyPrompt />
       <OutboxRunner />
-      <Toaster position="bottom-left" theme={resolved} />
+      <Toaster position="bottom-right" theme={resolved} offset={18} />
     </MailboxProvider>
   );
 }

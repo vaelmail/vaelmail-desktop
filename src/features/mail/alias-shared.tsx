@@ -1,12 +1,42 @@
+import { copyText } from "@/lib/copy-text";
 import { VaelSelect } from "@/ui/select";
 import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
-import type { Collection, Resource, Rule, RuleCondition, RuleAction } from "@/lib/mail/types";
+import type {
+  Alias,
+  Collection,
+  Resource,
+  Rule,
+  RuleCondition,
+  RuleAction,
+} from "@/lib/mail/types";
 import { formatSingleSieveRule } from "@/lib/mail/sieve-formatter";
-import { aliasDomains, aliasSendingNote, defaultAliasDomain } from "@/lib/mail-domains";
+import {
+  aliasCanSend,
+  aliasDomains,
+  defaultAliasDomain,
+  validAliasLocal,
+} from "@/lib/mail-domains";
+import { aliasSendingSentence } from "@/lib/domain-copy";
 import { useMail } from "@/features/mailbox/context";
+import { ClosingTime, closingText, closingTime } from "./closing-time";
 import { Button, IconButton } from "@/ui/controls";
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const ruleWords: Record<string, string> = {
+  from: "Sender",
+  to: "Sent to",
+  subject: "Subject",
+  attachment: "Attached file",
+  read: "Mark as read",
+  star: "Add a star",
+  label: "Add a label",
+  move: "Move to a folder",
+  archive: "Archive",
+  spam: "Mark as spam",
+};
+const nameRules =
+  "Use 3 to 32 letters, numbers, dots or dashes. Start and end with a letter or number.";
 type Fields = {
   name: string;
   emails: string;
@@ -52,6 +82,7 @@ export function ResourceForm({
   const {
     register,
     setValue,
+    setFocus,
     handleSubmit,
     control,
     formState: { isSubmitting, isDirty },
@@ -62,7 +93,7 @@ export function ResourceForm({
       favorite: false,
       address: "",
       description: "",
-      generated: false,
+      generated: collection === "aliases",
       enabled: true,
       email: "",
       signature: "",
@@ -78,6 +109,9 @@ export function ResourceForm({
   const generated = useWatch({ control, name: "generated" });
   const selectValues = useWatch({ control });
   const existing = value as Rule | undefined;
+  const closes = collection === "aliases" ? ((value as Alias | undefined)?.closesAt ?? null) : null;
+  const stillOpen = closes && (value as Alias).enabled ? closingText(value as Alias) : null;
+  const [closing, setClosing] = useState(stillOpen ? "keep" : "");
   const [conditions, setConditions] = useState<RuleRow<RuleCondition>[]>(() =>
       ((collection === "rules" && existing?.conditions) || [{ field: "from", value: "" }]).map(
         ruleRow,
@@ -87,6 +121,7 @@ export function ResourceForm({
       ((collection === "rules" && existing?.actions) || [{ type: "read", value: "" }]).map(ruleRow),
     ),
     [error, setError] = useState(""),
+    [invalid, setInvalid] = useState<{ field: "address" | "emails"; text: string } | null>(null),
     [ruleTab, setRuleTab] = useState<"visual" | "sieve">("visual"),
     [testResult, setTestResult] = useState<{
       count: number;
@@ -110,7 +145,7 @@ export function ResourceForm({
       : "";
   const testRule = async () => {
     if (!value?.id) {
-      toast.info("Save rule first to test against server mailbox, or inspect Sieve Script tab.");
+      toast.info("Save the rule first. Then you can test it.");
       return;
     }
     setTestingRule(true);
@@ -130,6 +165,7 @@ export function ResourceForm({
   useEffect(() => {
     onDirty(
       isDirty ||
+        closing !== (stillOpen ? "keep" : "") ||
         (collection === "rules" &&
           (JSON.stringify(conditionValues(conditions)) !==
             JSON.stringify(
@@ -138,9 +174,26 @@ export function ResourceForm({
             JSON.stringify(actionValues(actions)) !==
               JSON.stringify(actionValues(existing?.actions || [{ type: "read", value: "" }])))),
     );
-  }, [isDirty, conditions, actions, existing, collection, onDirty]);
+  }, [isDirty, conditions, actions, existing, collection, onDirty, closing, stillOpen]);
   const submit = handleSubmit(async (f) => {
     setError("");
+    setInvalid(null);
+    const reject = (field: "address" | "emails", text: string) => {
+      setInvalid({ field, text });
+      setFocus(field);
+    };
+    if (collection === "aliases" && !value && !f.generated) {
+      const local = f.address.split("@")[0] ?? "";
+      if (!validAliasLocal(local)) return reject("address", nameRules);
+    }
+    if (collection === "contacts") {
+      const wrong = f.emails
+        .split(/[,;\n]+/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .find((s) => !emailPattern.test(s));
+      if (wrong) return reject("emails", "This does not look like an email address: " + wrong);
+    }
     let payload: object = {};
     if (collection === "contacts")
       payload = {
@@ -159,6 +212,7 @@ export function ResourceForm({
         description: f.description,
         generated: f.generated,
         enabled: f.enabled,
+        closesAt: closing === "keep" ? closes : closingTime(closing),
       };
     if (collection === "domains") payload = { name: f.name };
     if (collection === "identities")
@@ -186,16 +240,22 @@ export function ResourceForm({
       });
       await refresh();
       done();
-      toast.success("saved");
+      if (!(collection === "aliases" && !value)) toast.success("Saved");
     } catch (e) {
       setError((e as Error).message);
     }
   });
   return (
-    <form className="wm-form" onSubmit={submit}>
+    <form
+      className={
+        "wm-form" + (collection === "aliases" || collection === "contacts" ? " app-alias-form" : "")
+      }
+      onSubmit={submit}
+      noValidate={collection === "aliases"}
+    >
       {!["aliases"].includes(collection) && (
         <label>
-          {collection === "domains" ? "domain name" : "name"}
+          {collection === "domains" ? "Domain name" : "Name"}
           <input
             {...register("name")}
             required={collection !== "contacts" && collection !== "identities"}
@@ -208,95 +268,175 @@ export function ResourceForm({
       {collection === "contacts" && (
         <>
           <label>
-            email addresses
+            Email addresses
             <input
               {...register("emails")}
               required
-              placeholder="mara@example.com, another@example.com"
+              inputMode="email"
+              autoCapitalize="none"
+              placeholder="mara@example.com"
+              aria-invalid={invalid?.field === "emails"}
+              aria-describedby="wm-emails-help"
             />
           </label>
+          <p
+            id="wm-emails-help"
+            className={invalid?.field === "emails" ? "wm-field-error" : "app-field-hint"}
+            role={invalid?.field === "emails" ? "alert" : undefined}
+          >
+            {invalid?.field === "emails" ? invalid.text : "Put a comma between two addresses."}
+          </p>
           <label>
-            notes
+            Notes
             <textarea {...register("notes")} rows={3} />
           </label>
           <label className="wm-check-label">
             <input type="checkbox" {...register("favorite")} />
-            favorite contact
+            Favorite contact
           </label>
         </>
       )}
       {collection === "aliases" && (
         <>
-          <label className="wm-check-label">
-            <input type="checkbox" {...register("generated")} disabled={!!value} />
-            generate a random alias
-          </label>
           {value ? (
-            !generated && (
-              <label>
-                custom address
-                <input {...register("address")} required disabled />
-              </label>
-            )
-          ) : generated ? (
-            <label>
-              domain
-              <VaelSelect
-                value={selectValues.domain}
-                onValueChange={(next) => setValue("domain", next, { shouldDirty: true })}
+            <div className="app-alias-current">
+              <code translate="no">{record?.address}</code>
+              <Button
+                onClick={() =>
+                  void copyText(record?.address ?? "")
+                    .then(() => toast.success("Address copied"))
+                    .catch(() =>
+                      toast.error("We could not copy it. Select the address and copy it yourself."),
+                    )
+                }
               >
-                {aliasDomains.map((d) => (
-                  <option key={d} value={d}>
-                    @{d}
-                  </option>
-                ))}
-              </VaelSelect>
-            </label>
-          ) : (
-            <div className="wm-alias-field">
-              <label htmlFor="wm-alias-name">custom address</label>
-              <div className="wm-alias-address">
-                <input
-                  id="wm-alias-name"
-                  {...register("address")}
-                  required
-                  maxLength={32}
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  placeholder="your-handle"
-                />
-                <VaelSelect
-                  aria-label="alias domain"
-                  value={selectValues.domain}
-                  onValueChange={(next) => setValue("domain", next, { shouldDirty: true })}
-                >
-                  {aliasDomains.map((d) => (
-                    <option key={d} value={d}>
-                      @{d}
-                    </option>
-                  ))}
-                </VaelSelect>
-              </div>
+                Copy
+              </Button>
             </div>
+          ) : (
+            <>
+              <div className="app-alias-kind" role="group" aria-label="Who picks the name">
+                {(
+                  [
+                    [true, "Make one for me"],
+                    [false, "I will choose the name"],
+                  ] as const
+                ).map(([kind, label]) => (
+                  <button
+                    type="button"
+                    className="wm-button"
+                    key={label}
+                    aria-pressed={!!generated === kind}
+                    onClick={() => {
+                      setInvalid(null);
+                      setValue("generated", kind, { shouldDirty: true });
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {generated ? (
+                <label>
+                  Domain
+                  <VaelSelect
+                    value={selectValues.domain}
+                    onValueChange={(next) => setValue("domain", next, { shouldDirty: true })}
+                  >
+                    {aliasDomains.map((d) => (
+                      <option key={d} value={d}>
+                        @{d}
+                      </option>
+                    ))}
+                  </VaelSelect>
+                </label>
+              ) : (
+                <div className="wm-alias-field">
+                  <label htmlFor="wm-alias-name">Name before the @</label>
+                  <div className="wm-alias-address">
+                    <input
+                      id="wm-alias-name"
+                      {...register("address", {
+                        onChange: (event) => {
+                          setInvalid(null);
+                          setValue(
+                            "address",
+                            String(event.target.value).toLowerCase().replace(/\s+/g, ""),
+                          );
+                        },
+                      })}
+                      maxLength={64}
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      placeholder="shop"
+                      aria-invalid={invalid?.field === "address"}
+                      aria-describedby="wm-alias-help"
+                    />
+                    <VaelSelect
+                      aria-label="Domain"
+                      value={selectValues.domain}
+                      onValueChange={(next) => setValue("domain", next, { shouldDirty: true })}
+                    >
+                      {aliasDomains.map((d) => (
+                        <option key={d} value={d}>
+                          @{d}
+                        </option>
+                      ))}
+                    </VaelSelect>
+                  </div>
+                  <p
+                    id="wm-alias-help"
+                    className={invalid?.field === "address" ? "wm-field-error" : "app-field-hint"}
+                    role={invalid?.field === "address" ? "alert" : undefined}
+                  >
+                    {invalid?.field === "address"
+                      ? invalid.text
+                      : "3 to 32 letters, numbers, dots or dashes."}
+                  </p>
+                  {selectValues.address && !selectValues.address.includes("@") && (
+                    <p className="app-field-hint">
+                      Your address: {selectValues.address}@{selectValues.domain}
+                    </p>
+                  )}
+                </div>
+              )}
+              <p className="app-field-hint">
+                {aliasCanSend("x@" + selectValues.domain)
+                  ? "You can send from this one on Plus."
+                  : "This one only receives."}
+              </p>
+              {data.mode === "production" && (
+                <p className="app-field-hint">
+                  You can make up to{" "}
+                  {data.mailbox?.plan === "plus" ? (generated ? 100 : 20) : generated ? 20 : 5}{" "}
+                  {generated ? "of these" : "with your own name"} a day.
+                </p>
+              )}
+            </>
           )}
           <label>
-            description
-            <input {...register("description")} placeholder="what will you use this for?" />
+            Note: what is this for?
+            <input {...register("description")} placeholder="Shoe shop" />
           </label>
+          <ClosingTime
+            id={"closing-" + (value?.id ?? "new")}
+            value={closing}
+            onChange={setClosing}
+            open={stillOpen}
+          />
           <label className="wm-check-label">
             <input type="checkbox" {...register("enabled")} />
-            receive mail at this alias
+            Receive mail at this address
           </label>
-          <p className="wm-muted">{aliasSendingNote}</p>
           {value && data.resources.services.some((s) => s.aliasIds.includes(value.id)) && (
             <p className="wm-muted" role="note">
-              pausing this alias affects every associated service:{" "}
+              If you stop mail here, these services stop too:{" "}
               {data.resources.services
                 .filter((s) => s.aliasIds.includes(value.id))
                 .map((s) => s.name)
                 .join(", ")}
-              . existing mail is preserved.
+              . Old mail stays.
             </p>
           )}
         </>
@@ -304,7 +444,7 @@ export function ResourceForm({
       {collection === "identities" && (
         <>
           <label>
-            email address
+            Email address
             <input
               {...register("email")}
               required
@@ -316,20 +456,19 @@ export function ResourceForm({
           </label>
           {
             <p className="wm-form-hint">
-              Mail is sent from the address you pick under from: your primary address or a sending
-              alias. The name and signature apply to every sending address. {aliasSendingNote}{" "}
-              Custom domains are receive-only.
+              You pick the address under From when you write. This name and signature are used with
+              every address. {aliasSendingSentence}
             </p>
           }
           <label>
-            signature (simple html)
+            Signature
             <textarea {...register("signature")} rows={4} placeholder="<p>river</p>" />
           </label>
         </>
       )}
       {collection === "labels" && (
         <label>
-          color
+          Color
           <VaelSelect
             value={selectValues.color}
             onValueChange={(value) =>
@@ -344,15 +483,15 @@ export function ResourceForm({
       )}
       {collection === "saved-searches" && (
         <label>
-          search query
+          Search for
           <input {...register("query")} required placeholder="from:mara is:unread" />
         </label>
       )}
       {collection === "domains" && value && "token" in value && (
         <div className="wm-dns-record">
-          <p>simulated TXT record</p>
+          <p>Demo TXT record</p>
           <code>{value.token}</code>
-          <p>verification only changes this demo&#39;s state.</p>
+          <p>Checking it here only changes the demo.</p>
         </div>
       )}
       {collection === "rules" && (
@@ -363,14 +502,14 @@ export function ResourceForm({
               className={`wm-sieve-tab ${ruleTab === "visual" ? "is-active" : ""}`}
               onClick={() => setRuleTab("visual")}
             >
-              Visual Builder
+              Build
             </button>
             <button
               type="button"
               className={`wm-sieve-tab ${ruleTab === "sieve" ? "is-active" : ""}`}
               onClick={() => setRuleTab("sieve")}
             >
-              Sieve Script (RFC 5228)
+              Script
             </button>
           </div>
 
@@ -384,32 +523,36 @@ export function ResourceForm({
                   marginBottom: "6px",
                 }}
               >
-                <span className="wm-muted" style={{ fontSize: "11px" }}>
-                  Compiled Dovecot Sieve bytecode
+                <span className="wm-muted" style={{ fontSize: "13px" }}>
+                  The script for this rule
                 </span>
                 <button
                   type="button"
                   className="wm-sieve-starter-btn"
                   onClick={() => {
-                    void navigator.clipboard.writeText(sieveCode);
-                    setCopiedSieve(true);
-                    setTimeout(() => setCopiedSieve(false), 2000);
+                    void copyText(sieveCode).then(
+                      () => {
+                        setCopiedSieve(true);
+                        setTimeout(() => setCopiedSieve(false), 2000);
+                      },
+                      () =>
+                        toast.error("We could not copy it. Select the text and copy it yourself."),
+                    );
                   }}
                 >
-                  {copiedSieve ? "✓ Copied" : "Copy Sieve Code"}
+                  {copiedSieve ? "Copied" : "Copy script"}
                 </button>
               </div>
               <pre className="wm-sieve-code-panel">{sieveCode}</pre>
-              <p className="wm-muted" style={{ fontSize: "11px", marginTop: "6px" }}>
-                This script is compiled to RFC 5228 Sieve bytecode and executed directly by Dovecot
-                Pigeonhole upon message delivery.
+              <p className="wm-muted" style={{ fontSize: "13px", marginTop: "6px" }}>
+                The mail server runs this script when new mail arrives.
               </p>
             </div>
           ) : (
             <>
               <div className="wm-sieve-starters">
-                <span className="wm-muted" style={{ fontSize: "11px", alignSelf: "center" }}>
-                  Quick Starters:
+                <span className="wm-muted" style={{ fontSize: "13px", alignSelf: "center" }}>
+                  Start from:
                 </span>
                 <button
                   type="button"
@@ -423,7 +566,7 @@ export function ResourceForm({
                     }
                   }}
                 >
-                  + Subaddress Alias
+                  Plus address
                 </button>
                 <button
                   type="button"
@@ -436,7 +579,7 @@ export function ResourceForm({
                     ]);
                   }}
                 >
-                  + Newsletters
+                  Newsletters
                 </button>
                 <button
                   type="button"
@@ -446,16 +589,16 @@ export function ResourceForm({
                     setActions([ruleRow({ type: "star", value: "" })]);
                   }}
                 >
-                  + Has Attachment
+                  Has a file
                 </button>
               </div>
 
               <label className="wm-check-label">
                 <input type="checkbox" {...register("enabled")} />
-                enable this rule
+                Turn this rule on
               </label>
               <label>
-                when
+                When
                 <VaelSelect
                   value={selectValues.match}
                   onValueChange={(val) =>
@@ -464,8 +607,8 @@ export function ResourceForm({
                     })
                   }
                 >
-                  <option value="all">all conditions match (AND)</option>
-                  <option value="any">any condition matches (OR)</option>
+                  <option value="all">All of these are true</option>
+                  <option value="any">Any of these is true</option>
                 </VaelSelect>
               </label>
               <div className="wm-rule-group">
@@ -488,7 +631,9 @@ export function ResourceForm({
                       }
                     >
                       {["from", "to", "subject", "attachment"].map((f) => (
-                        <option key={f}>{f}</option>
+                        <option key={f} value={f}>
+                          {ruleWords[f]}
+                        </option>
                       ))}
                     </VaelSelect>
                     <input
@@ -503,7 +648,7 @@ export function ResourceForm({
                       }
                     />
                     <IconButton
-                      label="remove condition"
+                      label="Remove condition"
                       disabled={conditions.length === 1}
                       onClick={() => setConditions((s) => s.filter((_, j) => j !== i))}
                     >
@@ -518,10 +663,10 @@ export function ResourceForm({
                     setConditions((s) => [...s, row]);
                   }}
                 >
-                  add condition
+                  Add condition
                 </Button>
               </div>
-              <p className="wm-muted">then perform these actions</p>
+              <p className="wm-muted">Then do this</p>
               <div className="wm-rule-group">
                 {actions.map((a, i) => (
                   <div className="wm-rule-line" key={a.rowKey}>
@@ -543,7 +688,9 @@ export function ResourceForm({
                       }
                     >
                       {["read", "star", "label", "move", "archive", "spam"].map((t) => (
-                        <option key={t}>{t}</option>
+                        <option key={t} value={t}>
+                          {ruleWords[t]}
+                        </option>
                       ))}
                     </VaelSelect>
                     {["label", "move"].includes(a.type) && (
@@ -557,7 +704,7 @@ export function ResourceForm({
                           )
                         }
                       >
-                        <option value="">choose {a.type === "label" ? "label" : "folder"}</option>
+                        <option value="">Choose a {a.type === "label" ? "label" : "folder"}</option>
                         {data.resources[a.type === "label" ? "labels" : "folders"].map((r) => (
                           <option key={r.id} value={r.id}>
                             {r.name}
@@ -568,13 +715,13 @@ export function ResourceForm({
                     {["move", "archive", "spam"].includes(a.type) && (
                       <span
                         className="wm-sieve-terminal-pill"
-                        title="Stops downstream rules from running on matching mail"
+                        title="Later rules do not run on this mail"
                       >
-                        🛑 Terminal
+                        Last step
                       </span>
                     )}
                     <IconButton
-                      label="remove action"
+                      label="Remove action"
                       disabled={actions.length === 1}
                       onClick={() => setActions((s) => s.filter((_, j) => j !== i))}
                     >
@@ -590,10 +737,10 @@ export function ResourceForm({
                       setActions((s) => [...s, row]);
                     }}
                   >
-                    add action
+                    Add action
                   </Button>
                   <Button type="button" disabled={testingRule} onClick={() => void testRule()}>
-                    {testingRule ? "testing…" : "test rule on mailbox"}
+                    {testingRule ? "Testing…" : "Test on my mail"}
                   </Button>
                 </div>
               </div>
@@ -602,11 +749,11 @@ export function ResourceForm({
                 <div className="wm-sieve-test-result">
                   <strong>
                     {testResult.count === 0
-                      ? "No matching messages found in mailbox."
-                      : `Matches ${testResult.count} message${testResult.count === 1 ? "" : "s"} in your mailbox:`}
+                      ? "No messages match."
+                      : `${testResult.count} ${testResult.count === 1 ? "message matches" : "messages match"}:`}
                   </strong>
                   {testResult.subjects.length > 0 && (
-                    <ul style={{ margin: "6px 0 0", paddingLeft: "18px", fontSize: "11px" }}>
+                    <ul style={{ margin: "6px 0 0", paddingLeft: "18px", fontSize: "13px" }}>
                       {testResult.subjects.map((subj, idx) => (
                         <li key={idx} className="wm-muted">
                           {subj}
@@ -626,9 +773,9 @@ export function ResourceForm({
         </p>
       )}
       <div className="wm-modal-actions">
-        <Button onClick={cancel}>cancel</Button>
+        <Button onClick={cancel}>Cancel</Button>
         <Button primary type="submit" busy={isSubmitting}>
-          save
+          {collection === "aliases" && !value ? "Create address" : "Save"}
         </Button>
       </div>
     </form>

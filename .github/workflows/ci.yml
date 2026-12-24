@@ -16,7 +16,38 @@ env:
     libjavascriptcoregtk-4.1-dev libssl-dev libxdo-dev libsecret-1-dev
 
 jobs:
+  checked:
+    name: already checked
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    outputs:
+      passed: ${{ steps.look.outputs.passed }}
+    steps:
+      - id: look
+        name: Look for the same files in a pull request that passed
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: repos/${{ github.repository }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          tree="$(gh api "$REPO/git/commits/$COMMIT" --jq .tree.sha)"
+          for head in $(gh api "$REPO/commits/$COMMIT/pulls" --jq '.[].head.sha'); do
+            [ "$(gh api "$REPO/git/commits/$head" --jq .tree.sha)" = "$tree" ] || continue
+            runs="$(gh api "$REPO/actions/workflows/ci.yml/runs?head_sha=$head&status=success" --jq .total_count)"
+            if [ "$runs" -gt 0 ]; then
+              echo "passed=true" >> "$GITHUB_OUTPUT"
+              echo "These files already passed as $head" >> "$GITHUB_STEP_SUMMARY"
+              break
+            fi
+          done
+
   frontend:
+    needs: checked
+    if: needs.checked.outputs.passed != 'true'
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -33,10 +64,12 @@ jobs:
       - run: pnpm build
 
   rust:
+    needs: checked
+    if: needs.checked.outputs.passed != 'true'
     strategy:
       fail-fast: false
       matrix:
-        platform: [ubuntu-22.04, windows-latest, macos-latest]
+        platform: [ubuntu-22.04, windows-latest, macos-15-intel]
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v4
@@ -58,12 +91,38 @@ jobs:
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace --lib
 
+  native:
+    needs: checked
+    if: needs.checked.outputs.passed != 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: >-
+          sudo apt-get update && sudo apt-get install -y $LINUX_DEPENDENCIES
+          webkit2gtk-driver xvfb dbus-x11 gnome-keyring
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+      - run: pnpm build
+      - run: cargo build -p vaelmail-desktop --features tauri/custom-protocol,dev-origin
+      - run: xvfb-run -a -s "-screen 0 1440x900x24" pnpm test:native
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-failures
+          path: test-results
+
   bundle-smoke:
     if: github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix:
-        platform: [windows-latest, macos-latest]
+        platform: [windows-latest, macos-15-intel]
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v4

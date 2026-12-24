@@ -14,8 +14,6 @@ export type AppIconName =
   | "billing"
   | "data"
   | "domains"
-  | "appearance"
-  | "desktop"
   | "about";
 
 export type CloseBehavior = "safe" | "save";
@@ -72,13 +70,6 @@ export const applications = {
   security: app("Security", "/dashboard/security", "shield"),
   billing: app("Plus & billing", "/dashboard/billing", "billing"),
   data: app("Your data", "/dashboard/data", "data"),
-  appearance: app("Appearance", "/desktop/appearance", "appearance", {
-    minimum: { width: 360, height: 280 },
-    size: { width: 540, height: 400 },
-  }),
-  "desktop-settings": app("Desktop settings", "/desktop/settings", "desktop", {
-    size: { width: 860, height: 680 },
-  }),
   about: app("About VaelMail", "/desktop/about", "about", {
     minimum: { width: 360, height: 300 },
     size: { width: 560, height: 520 },
@@ -115,6 +106,8 @@ const redirects: Record<string, string> = {
   "/webmail/settings/addresses": "/webmail/aliases",
   "/webmail/settings/storage": "/dashboard/storage",
   "/webmail/settings/session": "/dashboard/security",
+  "/desktop/appearance": "/webmail/settings/appearance",
+  "/desktop/settings": "/webmail/settings/computer",
 };
 
 const dashboardApps: Record<string, AppId> = {
@@ -133,8 +126,6 @@ export function resolveApplication(href: string): AppLocation | null {
   const [area, section = "", rest = ""] = path.split("/").filter(Boolean);
 
   if (area === "desktop") {
-    if (section === "appearance") return at("appearance");
-    if (section === "settings") return at("desktop-settings");
     if (section === "about") return at("about");
     return null;
   }

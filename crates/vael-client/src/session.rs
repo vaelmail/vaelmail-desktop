@@ -1,7 +1,7 @@
 use serde::Serialize;
 use serde_json::{json, Value};
 
-use crate::config::{LOGIN_COOKIE, ORIGIN, SESSION_COOKIE};
+use crate::config::{self, LOGIN_COOKIE, SESSION_COOKIE};
 use crate::error::Result;
 use crate::http::{Client, Request, Response};
 use reqwest::Method;
@@ -122,7 +122,7 @@ fn started(response: Response) -> Result<HandoffStart> {
         .and_then(|value| value.as_u64())
         .unwrap_or(300);
     Ok(HandoffStart::Started(Handoff {
-        url: format!("{ORIGIN}/desktop/passkey#{browser}"),
+        url: format!("{}/desktop/passkey#{browser}", config::origin()),
         code,
         redeem,
         expires_in,

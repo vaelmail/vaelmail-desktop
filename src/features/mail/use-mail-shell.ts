@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { useWorkspace } from "@/features/mail/workspace";
+import { openPalette } from "@/shell/palette";
 import {
   mutatingCommands,
   type createShortcutMatcher,
@@ -13,7 +13,7 @@ export function useElementWide(element: RefObject<HTMLElement | null>, enabled: 
   useEffect(() => {
     if (!enabled || !element.current) return;
     const observer = new ResizeObserver(([entry]) =>
-      setWide((entry?.contentRect.width ?? 0) >= 1000),
+      setWide((entry?.contentRect.width ?? 0) >= 740),
     );
     observer.observe(element.current);
     return () => observer.disconnect();
@@ -56,11 +56,11 @@ export function useMailKeyboard(options: {
       if (!active) return;
       const target = event.target instanceof Element ? event.target : null;
       const editable = target?.closest(
-        "input,textarea,select,[role=combobox],[contenteditable=true]",
+        "input:not([type=checkbox]):not([type=radio]),textarea,select,[role=combobox],[contenteditable=true]",
       );
       if ((event.metaKey || event.ctrlKey) && event.key === "k") {
         event.preventDefault();
-        useWorkspace.getState().setCommand(!useWorkspace.getState().command);
+        openPalette();
         return;
       }
       if (

@@ -30,10 +30,10 @@ export function MailboxUnlock() {
   if (!locked) return null;
   if (!prompt)
     return (
-      <div className="wm-unlock-pill" role="status">
+      <div className="wm-dialog wm-unlock-pill" role="status">
         <LockSimpleIcon size={16} aria-hidden />
-        <span>mailbox locked</span>
-        <Button onClick={openUnlockPrompt}>unlock</Button>
+        <span>Mailbox locked</span>
+        <Button onClick={openUnlockPrompt}>Unlock</Button>
       </div>
     );
   const submit = async () => {
@@ -41,9 +41,7 @@ export function MailboxUnlock() {
     const normalized = normalizeMailboxKey(key);
     if (!normalized) {
       setKey("");
-      setError(
-        "that is not a mailbox key. it has 32 letters and digits, usually written in 8 groups of 4.",
-      );
+      setError("That is not a mailbox key. It has 32 letters and numbers, often in 8 groups of 4.");
       input.current?.focus();
       return;
     }
@@ -52,16 +50,16 @@ export function MailboxUnlock() {
     try {
       await unlockMailbox(normalized);
       setKey("");
-      toast.success("mailbox unlocked");
+      toast.success("Mailbox unlocked");
       await client.invalidateQueries();
     } catch (e) {
       setKey("");
       setError(
         e instanceof ApiError && e.detail.code === "mailbox_key_invalid"
-          ? "that key did not unlock your mailbox. check it and try again."
+          ? "That key did not open your mailbox. Check it and try again."
           : e instanceof ApiError && e.status === 429
-            ? "too many attempts. wait 15 minutes, then try again."
-            : "the mailbox could not be unlocked. try again.",
+            ? "Too many tries. Wait 15 minutes, then try again."
+            : "We could not unlock your mailbox. Try again.",
       );
       input.current?.focus();
     } finally {
@@ -70,7 +68,7 @@ export function MailboxUnlock() {
   };
   return (
     <div
-      className="wm-unlock-panel"
+      className="wm-dialog wm-unlock-panel"
       role="dialog"
       aria-modal="false"
       aria-labelledby={id + "-title"}
@@ -84,11 +82,11 @@ export function MailboxUnlock() {
     >
       <div className="wm-unlock-heading">
         <LockSimpleIcon size={18} aria-hidden />
-        <h2 id={id + "-title"}>unlock your mailbox</h2>
+        <h2 id={id + "-title"}>Unlock your mailbox</h2>
         <button
           type="button"
           className="wm-unlock-close"
-          aria-label="close unlock prompt"
+          aria-label="Close"
           disabled={busy}
           onClick={dismiss}
         >
@@ -96,8 +94,7 @@ export function MailboxUnlock() {
         </button>
       </div>
       <p id={id + "-help"} className="wm-muted">
-        your mail is stored encrypted with a key only you hold. enter your mailbox key to read it in
-        this browser session.
+        Your mail is locked with a key only you have. Enter your mailbox key to read it here.
       </p>
       <form
         onSubmit={(e) => {
@@ -105,7 +102,7 @@ export function MailboxUnlock() {
           void submit();
         }}
       >
-        <label htmlFor={id + "-key"}>mailbox key</label>
+        <label htmlFor={id + "-key"}>Mailbox key</label>
         <div className="wm-unlock-input">
           <input
             ref={input}
@@ -130,14 +127,14 @@ export function MailboxUnlock() {
           <button
             type="button"
             className="wm-unlock-reveal"
-            aria-label={visible ? "hide mailbox key" : "show mailbox key"}
+            aria-label={visible ? "Hide mailbox key" : "Show mailbox key"}
             aria-pressed={visible}
             onClick={() => setVisible(!visible)}
           >
             {visible ? <EyeSlashIcon size={16} /> : <EyeIcon size={16} />}
           </button>
         </div>
-        <p className="wm-field-help">spaces, dashes and lower-case letters are fine.</p>
+        <p className="wm-field-help">Spaces, dashes and small letters are fine.</p>
         {error && (
           <p className="wm-unlock-error" role="alert">
             {error}
@@ -145,10 +142,10 @@ export function MailboxUnlock() {
         )}
         <div className="wm-modal-actions">
           <Button disabled={busy} onClick={dismiss}>
-            not now
+            Not now
           </Button>
           <Button primary busy={busy} type="submit" disabled={!key.trim()}>
-            unlock
+            Unlock
           </Button>
         </div>
       </form>

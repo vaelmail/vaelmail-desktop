@@ -4,6 +4,7 @@ use tauri_plugin_autostart::ManagerExt;
 use vael_client::{ClientError, Request};
 use vael_store::DesktopSettings;
 
+use crate::graphics::{self, Plan};
 use crate::state::AppState;
 use crate::{badge, lifecycle, mail_handler, notify, portable, updates};
 
@@ -21,6 +22,7 @@ pub struct AppInfo {
     pub mail_handler: bool,
     pub updates: bool,
     pub data_folder: Option<String>,
+    pub graphics: &'static str,
 }
 
 #[derive(Serialize)]
@@ -46,7 +48,7 @@ pub fn desktop_settings_get(state: State<'_, AppState>) -> DesktopSettings {
     state.settings()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn desktop_settings_set(
     app: AppHandle,
     state: State<'_, AppState>,
@@ -67,12 +69,15 @@ pub fn desktop_settings_set(
         .settings_file
         .save(&settings)
         .map_err(|_| ClientError::invalid("the settings could not be saved"))?;
+    if state.settings().graphics != settings.graphics {
+        graphics::forgive(&state.data_dir);
+    }
     *state.settings.write().unwrap() = settings;
     badge::refresh(&app);
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn app_info(app: AppHandle, state: State<'_, AppState>) -> AppInfo {
     AppInfo {
         version: app.package_info().version.to_string(),
@@ -91,15 +96,20 @@ pub fn app_info(app: AppHandle, state: State<'_, AppState>) -> AppInfo {
         mail_handler: mail_handler::supported(),
         updates: updates::supported(),
         data_folder: portable::root().map(|root| root.display().to_string()),
+        graphics: match state.graphics {
+            Plan::Untouched => "full",
+            Plan::NoExplicitSync => "adjusted",
+            Plan::Compatible => "compatible",
+        },
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn notification_permission(app: AppHandle) -> &'static str {
     notify::permission(&app)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn notification_request(app: AppHandle) -> &'static str {
     notify::request_permission(&app)
 }
@@ -119,7 +129,7 @@ pub fn focus_main(app: AppHandle) {
     lifecycle::show_main(&app);
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn mail_handler_register(app: AppHandle) -> bool {
     mail_handler::register(&app)
 }
@@ -140,12 +150,16 @@ pub async fn connection_test(state: State<'_, AppState>) -> Result<ConnectionTes
 }
 
 #[tauri::command]
-pub fn frontend_ready(app: AppHandle, state: State<'_, AppState>) {
+pub fn frontend_ready(app: AppHandle, state: State<'_, AppState>) -> bool {
     log::info!("interface ready");
-    if !lifecycle::started_hidden() && !state.shown.swap(true, std::sync::atomic::Ordering::Relaxed)
+    if !lifecycle::stays_hidden(&app)
+        && !state.shown.swap(true, std::sync::atomic::Ordering::Relaxed)
     {
         lifecycle::show_main(&app);
     }
+    state
+        .recovered
+        .swap(false, std::sync::atomic::Ordering::Relaxed)
 }
 
 #[tauri::command]

@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { navigateMail } from "@/ui/controls";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { Group, Panel, Separator, useDefaultLayout } from "react-resizable-panels";
 import { ScrollMail } from "./scroll-mail";
@@ -8,6 +7,7 @@ import { mailPeriod } from "@/lib/mail/date";
 import { MailRow } from "./mail-row";
 import { reportMailboxLocked } from "@/lib/encryption/lock-state";
 import { toast } from "sonner";
+import { FirstInbox, isFirstInbox } from "./first-inbox";
 import {
   ArchiveIcon,
   ArrowClockwiseIcon,
@@ -15,13 +15,12 @@ import {
   DotsThreeIcon,
   FunnelIcon,
   MagnifyingGlassIcon,
-  PencilSimpleIcon,
-  SidebarSimpleIcon,
   TrashIcon,
 } from "@phosphor-icons/react";
-import { Brand } from "@/shell/brand";
+import { BrandMark } from "@/shell/brand";
+import { onMailDrop } from "@/shell/mail-drop";
+import { openPalette, usePalette } from "@/shell/palette";
 import { accountDestinations } from "@/lib/workspace-navigation";
-import { useConnection, connectionLabel } from "@/features/connection/store";
 import { navigateWindow, openHref, useDesktop } from "@/shell/store";
 import { remainingTime } from "@/lib/mail/client";
 import { useWorkspace } from "@/features/mail/workspace";
@@ -34,6 +33,7 @@ import {
   type MailCategory,
 } from "@/lib/mail/types";
 import { useMail } from "@/features/mailbox/context";
+import { applyOptimistic } from "@/lib/mail/optimistic";
 import { mailOptions, mailScope, threadOptions } from "@/lib/mail/queries";
 import { createShortcutMatcher, goDestinations, type ShortcutCommand } from "@/lib/mail/shortcuts";
 import {
@@ -44,10 +44,9 @@ import {
   threadIds,
 } from "@/lib/mail/selection";
 import { splitAdvancedSearch } from "@/lib/mail/search";
-import { Button, Dropdown, Empty, Failure, IconButton, Sheet, Skeleton } from "@/ui/controls";
+import { Button, Confirm, Dropdown, Empty, Failure, IconButton, Skeleton } from "@/ui/controls";
 import { Reader, type ReaderCommands } from "./reader";
-import { CommandMenu } from "./command-menu";
-import { MailNavigation } from "./mail-navigation";
+import { count, folderName, loadError } from "./mail-text";
 import {
   useElementWide,
   useMailKeyboard,
@@ -62,17 +61,58 @@ import {
   type JobModalState,
   type ActionModalKind,
 } from "./mail-dialogs";
-import { useMailboxCollapse, useWide } from "./device-layout";
-import { mailContentKey, transitionMail, useMailMotion } from "./mail-motion";
-export function MailApplication({
-  location,
-  desktop = false,
-}: {
-  location: string;
-  desktop?: boolean;
-}) {
-  const { data, compose, request, refresh, refreshing } = useMail();
-  const connection = useConnection();
+const doneText: Partial<Record<MailAction["type"], string>> = {
+  archive: "archived",
+  trash: "moved to trash",
+  spam: "marked as spam",
+  restore: "moved to the inbox",
+  unsnooze: "moved to the inbox",
+  move: "moved",
+  label: "labeled",
+  snooze: "set aside for later",
+  delete: "deleted",
+};
+function actionText(type: MailAction["type"], total: number) {
+  return count(total, "message") + " " + (doneText[type] ?? "updated");
+}
+const kinds = [
+  ["codes", "Codes"],
+  ["receipts", "Receipts"],
+  ["newsletters", "Newsletters"],
+  ["security", "Security"],
+] as const;
+const states = [
+  ["unread", "Unread"],
+  ["starred", "Starred"],
+  ["attachment", "With files"],
+] as const;
+function emptyText(view: string, title: string, query: string, filtered: boolean) {
+  if (filtered) return { title: "No mail matches these filters" };
+  if (query)
+    return {
+      title: view === "search" ? "Nothing found" : "Nothing found in " + title,
+      description: "Try fewer words.",
+    };
+  const lines: Record<string, string> = {
+    inbox: "New mail shows up here.",
+    starred: "Mail you star will wait here.",
+    sent: "Mail you send is kept here.",
+    drafts: "Messages you have not sent yet wait here.",
+    scheduled: "Mail you set to send later waits here.",
+    snoozed: "Mail you put off will wait here.",
+    archive: "Mail you archive is kept here.",
+    spam: "Junk mail lands here.",
+    trash: "Mail you throw away waits here.",
+  };
+  return view === "inbox"
+    ? { title: "No new mail", description: "You are all caught up." }
+    : {
+        title: "Nothing in " + title[0]!.toUpperCase() + title.slice(1),
+        description: lines[view] || "Mail you put here shows up in this list.",
+      };
+}
+export function MailApplication({ location }: { location: string }) {
+  const { data, compose, request, refresh, refreshing, setSettings } = useMail();
   const localURL = useMemo(() => new URL(location, "https://desktop.invalid"), [location]);
   const pathname = localURL.pathname,
     search = localURL.searchParams;
@@ -80,18 +120,12 @@ export function MailApplication({
   const currentLocation = () =>
     useDesktop.getState().windows.find((window) => window.id === "mail")?.href ?? location;
   const view = pathname.replace(/^\/webmail\/?/, "") || "inbox",
-    threadId = search.get("thread"),
-    viewportWide = useWide();
+    threadId = search.get("thread");
   const root = useRef<HTMLDivElement>(null);
-  const windowWide = useElementWide(root, desktop);
-  const wide = desktop ? windowWide : viewportWide;
-  const online = useOnline();
-  const motionLocation = mailContentKey(pathname + "?" + search.toString());
-  useMailMotion(data.mailbox.id + ":" + data.mailbox.generation, motionLocation);
-  const [collapsed, toggleCollapse] = useMailboxCollapse(data.mailbox.id);
-  const [nav, setNav] = useState(false),
-    [query, setQuery] = useState(search.get("q") || ""),
+  const wide = useElementWide(root, true);
+  const [query, setQuery] = useState(search.get("q") || ""),
     [advanced, setAdvanced] = useState(false);
+  const online = useOnline();
   const flags = {
     unread: search.get("unread") === "true",
     starred: search.get("starred") === "true",
@@ -114,15 +148,14 @@ export function MailApplication({
     if (value) url.searchParams.set(key, value);
     else url.searchParams.delete(key);
     url.searchParams.delete("thread");
-    transitionMail(url.href, () => {
-      void navigateWindow("mail", url.pathname + url.search);
-      setSelection([]);
-      setAllMatching(false);
-    });
+    void navigateWindow("mail", url.pathname + url.search);
+    setSelection([]);
+    setAllMatching(false);
   };
   const [selection, setSelection] = useState<string[]>([]),
     [allMatching, setAllMatching] = useState(false),
-    [actionModal, setActionModal] = useState<ActionModalKind | null>(null);
+    [actionModal, setActionModal] = useState<ActionModalKind | null>(null),
+    [actionTargets, setActionTargets] = useState<string[] | null>(null);
   const [readerCommands, setReaderCommands] = useState<ReaderCommands | null>(null);
   const [jobModal, setJobModal] = useState<JobModalState | null>(null);
   useEffect(() => {
@@ -137,10 +170,8 @@ export function MailApplication({
     [help, setHelp] = useState(false),
     [shortcutMatcher] = useState(createShortcutMatcher),
     selectionAnchor = useRef<string | null>(null);
-  const settings = view.startsWith("settings"),
-    resourceView = ["contacts", "aliases", "services"].includes(view);
   const queryInput = useRef<HTMLInputElement>(null);
-  useRememberPreviousView(data.mailbox.id, settings, pathname, search);
+  useRememberPreviousView(data.mailbox.id, false, pathname, search);
   const paneLayout = useDefaultLayout({
     id: "vael-mail-layout:" + data.mailbox.id,
     panelIds: ["list", "reader"],
@@ -163,10 +194,17 @@ export function MailApplication({
   };
   const mail = useInfiniteQuery({
     ...mailOptions(scope, filter),
-    enabled: !settings && !resourceView && applicationActive,
+    enabled: applicationActive,
   });
   const items = useMemo(() => mail.data?.pages.flatMap((p) => p.items) || [], [mail.data]),
-    total = mail.data?.pages[0]?.total || 0;
+    total = mail.data?.pages[0]?.total || 0,
+    firstInbox =
+      view === "inbox" &&
+      !!mail.data &&
+      !filter.query &&
+      !filter.category &&
+      !filter.unread &&
+      isFirstInbox(data.mailbox, total);
   const listedThreads = useMemo(() => threadIds(items), [items]),
     allState = selectionState(selection, listedThreads);
   const hasLockedRows = items.some((item) => item.locked);
@@ -182,9 +220,7 @@ export function MailApplication({
     const url = new URL(location, "https://desktop.invalid");
     if (id) url.searchParams.set("thread", id);
     else url.searchParams.delete("thread");
-    transitionMail(url.href, () => {
-      void navigateWindow("mail", url.pathname + url.search);
-    });
+    void navigateWindow("mail", url.pathname + url.search);
   };
   const clearSelection = () => {
     setSelection([]);
@@ -195,12 +231,10 @@ export function MailApplication({
       accountDestinations[destination] ||
       (destination.startsWith("/dashboard") ? destination : undefined);
     if (account) {
-      setNav(false);
       void openHref(account);
       return;
     }
-    navigateMail("/webmail/" + destination);
-    setNav(false);
+    void openHref("/webmail/" + destination);
     setSelection([]);
     setAllMatching(false);
     setQuery("");
@@ -209,9 +243,22 @@ export function MailApplication({
     data.resources.folders.find((f) => view === "folders/" + f.id)?.name ||
     data.resources.labels.find((f) => view === "labels/" + f.id)?.name ||
     data.resources.aliases.find((f) => view === "aliases/" + f.id)?.address ||
-    (view === "all" ? "all mail" : view === "search" ? "search results" : view.split("/")[0]);
-  const runAction = async (type: MailAction["type"], value?: string, ids = selection) => {
+    (view === "all"
+      ? "all mail"
+      : view === "search"
+        ? "Search results"
+        : folderName(view.split("/")[0] ?? ""));
+  const runAction = async (
+    type: MailAction["type"],
+    value?: string,
+    ids = selection,
+    everything = false,
+  ) => {
     const actionLocation = currentLocation();
+    const shown = items;
+    const undoLocally = everything
+      ? () => undefined
+      : applyOptimistic(queryClient, scope, { type, ids, value });
     setBusy(true);
     try {
       const result = await request<ActionResult>("actions", "POST", {
@@ -219,42 +266,66 @@ export function MailApplication({
         value,
         ids,
         ...(filter.service || filter.category ? { filter } : {}),
-        ...(allMatching && ids === selection ? { allMatching: true, filter } : {}),
+        ...(everything || (allMatching && ids === selection) ? { allMatching: true, filter } : {}),
       });
-      await refresh();
+      void refresh().catch(() => undefined);
       setSelection([]);
       setAllMatching(false);
       setActionModal(null);
+      setActionTargets(null);
       if (
         ["archive", "trash", "spam", "move", "snooze", "delete"].includes(type) &&
         threadId &&
         ids.includes(threadId) &&
         actionLocation === currentLocation()
       ) {
-        const next = items.find((i) => i.threadId && !ids.includes(i.threadId));
+        const from = shown.findIndex((item) => item.threadId === threadId);
+        const free = (item: MailItem) => !!item.threadId && !ids.includes(item.threadId);
+        const next =
+          shown.slice(from + 1).find(free) ?? shown.slice(0, Math.max(0, from)).findLast(free);
         chooseThread(data.mailbox.settings.afterAction === "next" ? next?.threadId || null : null);
       }
-      toast.success(
-        result.count + (result.count === 1 ? " conversation updated" : " conversations updated"),
-        result.undoId
-          ? {
-              duration: remainingTime(result.expiresAt!),
-              action: {
-                label: "undo",
-                onClick: () => {
-                  void request("undo/" + result.undoId, "POST", {})
-                    .then(refresh)
-                    .catch((e) => toast.error(e.message));
+      if (!["read", "unread", "star", "unstar"].includes(type) || ids.length > 1)
+        toast.success(
+          actionText(type, result.count),
+          result.undoId
+            ? {
+                duration: remainingTime(result.expiresAt!),
+                action: {
+                  label: "Undo",
+                  onClick: () => {
+                    void request("undo/" + result.undoId, "POST", {})
+                      .then(refresh)
+                      .catch((e) => toast.error(e.message));
+                  },
                 },
-              },
-            }
-          : {},
-      );
+              }
+            : {},
+        );
     } catch (e) {
+      undoLocally();
       toast.error((e as Error).message);
+      if (everything) throw e;
     } finally {
       setBusy(false);
     }
+  };
+  const filtered = !!(
+    flags.unread ||
+    flags.starred ||
+    flags.attachment ||
+    category ||
+    filter.service
+  );
+  const clearFilters = () => {
+    const url = new URL(location, window.location.origin);
+    url.search = filter.query ? "?q=" + encodeURIComponent(filter.query) : "";
+    void navigateWindow("mail", url.pathname + url.search);
+    clearSelection();
+  };
+  const searchAll = () => {
+    void navigateWindow("mail", "/webmail/search?q=" + encodeURIComponent(filter.query));
+    clearSelection();
   };
   const openItem = (item: MailItem) => {
     if (item.kind === "draft") useWorkspace.getState().openDraft(item.id);
@@ -283,7 +354,7 @@ export function MailApplication({
       case "help":
         return setHelp(true);
       case "palette":
-        return useWorkspace.getState().setCommand(true);
+        return openPalette();
       case "back":
         if (threadId) chooseThread(null);
         else {
@@ -332,197 +403,222 @@ export function MailApplication({
         ids,
       );
   };
+  const dropped = useRef<(type: MailAction["type"], value: string | undefined, id: string) => void>(
+    () => undefined,
+  );
+  useEffect(() => {
+    dropped.current = (type, value, id) =>
+      void runAction(type, value, selection.includes(id) ? selection : [id]);
+  });
+  useEffect(() => onMailDrop(({ type, id, value }) => dropped.current(type, value, id)), []);
+  const contextIds = selection.length ? selection : threadId ? [threadId] : [];
+  const contextKey = contextIds.join(",");
+  const setPaletteContext = usePalette((state) => state.setContext);
+  useEffect(() => {
+    const ids = contextKey ? contextKey.split(",") : [];
+    const what = ids.length > 1 ? "selected mail" : "this message";
+    const act = (type: MailAction["type"]) => () => dropped.current(type, undefined, ids[0] ?? "");
+    setPaletteContext(
+      ids.length && applicationActive
+        ? [
+            { label: `Archive ${what}`, run: act("archive") },
+            { label: `Move ${what} to trash`, run: act("trash") },
+            { label: "Mark as unread", run: act("unread") },
+          ]
+        : [],
+    );
+    return () => setPaletteContext([]);
+  }, [contextKey, applicationActive, setPaletteContext]);
   useMailKeyboard({
     active: applicationActive,
     shortcutsEnabled: data.mailbox.settings.shortcuts,
     matcher: shortcutMatcher,
     run: runShortcut,
   });
+  const sortable = !["drafts", "scheduled"].includes(view);
+  const changeSort = () => updateFilter("sort", filter.sort === "newest" ? "oldest" : "newest");
   const list = (
     <section
       className={"wm-mail-list " + (threadId ? "has-reader" : "")}
       data-mail-view={view.split("/")[0]}
       aria-label={title + " messages"}
     >
-      <div className="wm-list-heading">
+      <header className="wm-list-heading">
         <div className="wm-list-title">
           <h1>{title}</h1>
-          <span className="wm-muted">
-            {total} {view === "drafts" ? "drafts" : "conversations"}
-          </span>
+          <span>{mail.isPending ? "" : count(total, view === "drafts" ? "draft" : "message")}</span>
         </div>
         <div className="wm-row">
           <IconButton
-            label={refreshing ? "refreshing mail" : "refresh mail"}
+            label={refreshing ? "Checking for mail" : "Check for mail"}
             disabled={refreshing}
-            onClick={() => void refresh().catch(() => toast.error("could not refresh mail"))}
+            onClick={() =>
+              void refresh().catch(() => toast.error("We could not check for mail. Try again."))
+            }
           >
-            <ArrowClockwiseIcon size={18} className={refreshing ? "wm-spin" : undefined} />
+            <ArrowClockwiseIcon size={17} className={refreshing ? "wm-spin" : undefined} />
           </IconButton>
           <Dropdown
-            label="list options"
+            label="List options"
             items={[
+              ...(sortable
+                ? [
+                    {
+                      label: "Select all shown",
+                      action: () => {
+                        setSelection(listedThreads);
+                        selectionAnchor.current = null;
+                      },
+                    },
+                  ]
+                : []),
               {
-                label: filter.sort === "newest" ? "oldest first" : "newest first",
+                label: filter.sort === "newest" ? "Oldest first" : "Newest first",
                 action: () => void changeSort(),
               },
               {
-                label: "manage inbox preferences",
-                action: () => go("settings/reading"),
+                label: data.mailbox.settings.previews ? "Hide previews" : "Show previews",
+                action: () => void setSettings({ previews: !data.mailbox.settings.previews }),
               },
+              {
+                label: data.mailbox.settings.density === "compact" ? "More space" : "Less space",
+                action: () =>
+                  void setSettings({
+                    density:
+                      data.mailbox.settings.density === "compact" ? "comfortable" : "compact",
+                  }),
+              },
+              { label: "Reading settings", action: () => go("settings/reading") },
             ]}
           >
-            <DotsThreeIcon size={21} />
+            <DotsThreeIcon size={20} />
           </Dropdown>
         </div>
-      </div>
-      <div className={"wm-list-tools " + (selection.length ? "has-selection" : "")}>
-        {desktop ? (
-          <Dropdown
-            label="Filter messages"
-            className="v98-filter-trigger"
-            items={[
-              ...(["unread", "starred", "attachment"] as const).map((f) => ({
-                label: { unread: "Unread", starred: "Starred", attachment: "With attachments" }[f],
-                checked: flags[f],
-                action: () => updateFilter(f, flags[f] ? undefined : "true"),
-              })),
-              ...(!["drafts", "scheduled"].includes(view)
-                ? (["codes", "receipts", "newsletters", "security"] as const).map((c) => ({
-                    label: (c[0] ?? "").toUpperCase() + c.slice(1),
-                    checked: category === c,
-                    action: () => updateFilter("category", category === c ? undefined : c),
-                  }))
-                : []),
-            ]}
+      </header>
+      <form
+        className="wm-search"
+        role="search"
+        onSubmit={(event) => {
+          event.preventDefault();
+          updateFilter("q", query || undefined);
+        }}
+      >
+        <MagnifyingGlassIcon size={16} aria-hidden />
+        <input
+          ref={queryInput}
+          aria-label="Search mail"
+          placeholder={view === "search" ? "Search all mail" : "Search " + title}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== "Escape") return;
+            event.preventDefault();
+            const applied = search.get("q") || "";
+            if (query !== applied) setQuery(applied);
+            else event.currentTarget.blur();
+          }}
+        />
+        {(query || search.get("q")) && (
+          <IconButton
+            label="Clear search"
+            onClick={() => {
+              setQuery("");
+              if (search.get("q")) updateFilter("q", undefined);
+              queryInput.current?.focus();
+            }}
           >
-            <FunnelIcon size={16} />
-            <span>
-              Filter
-              {Object.values(flags).filter(Boolean).length + (category ? 1 : 0)
-                ? " (" + (Object.values(flags).filter(Boolean).length + (category ? 1 : 0)) + ")"
-                : ""}
-            </span>
-          </Dropdown>
-        ) : (
-          <div className="wm-filters" aria-label="filter messages">
-            {(["unread", "starred", "attachment"] as const).map((f) => (
-              <button
-                type="button"
-                key={f}
-                aria-pressed={flags[f]}
-                className={flags[f] ? "active" : ""}
-                onClick={() => {
-                  updateFilter(f, flags[f] ? undefined : "true");
-                }}
-              >
-                {f === "attachment" ? "with files" : f}
-              </button>
-            ))}
-          </div>
+            <XIcon size={14} />
+          </IconButton>
         )}
-        {!["drafts", "scheduled"].includes(view) && (
-          <div className="wm-selectbar">
-            <input
-              type="checkbox"
-              aria-label="select loaded conversations"
-              checked={allState === "all"}
-              ref={(input) => {
-                if (input) input.indeterminate = allState === "some";
-              }}
-              onChange={() => {
-                setSelection(allState === "none" ? listedThreads : []);
-                selectionAnchor.current = null;
-                setAllMatching(false);
-              }}
-            />
-            <span>
-              {selection.length ? (allMatching ? total : selection.length) + " selected" : "all"}
-            </span>
-            {selection.length > 0 && (
-              <>
-                <IconButton
-                  label="archive selected"
-                  disabled={busy}
-                  onClick={() => void runAction("archive")}
-                >
-                  <ArchiveIcon size={17} />
-                </IconButton>
-                <IconButton
-                  label="delete selected"
-                  disabled={busy}
-                  onClick={() => void runAction("trash")}
-                >
-                  <TrashIcon size={17} />
-                </IconButton>
-                <Dropdown
-                  label="selection actions"
-                  items={mailActions({
-                    items: items.filter(
-                      (item) => !!item.threadId && selection.includes(item.threadId),
-                    ),
-                    view,
-                    busy,
-                    run: (type) => void runAction(type),
-                    organize: setActionModal,
-                  })}
-                >
-                  <DotsThreeIcon size={20} />
-                </Dropdown>
-              </>
-            )}
-          </div>
-        )}
-      </div>
-      {!desktop && !["drafts", "scheduled"].includes(view) && (
-        <div className="wm-smart-filters" aria-label="smart mail filters">
-          {(["codes", "receipts", "newsletters", "security"] as const).map((c) => (
+        <IconButton
+          label="More search choices"
+          onClick={() => {
+            const split = splitAdvancedSearch(query);
+            setSearchText(split.text);
+            setSearchFields(split.fields);
+            setAdvanced(true);
+          }}
+        >
+          <FunnelIcon size={16} />
+        </IconButton>
+      </form>
+      {sortable && (
+        <div className="wm-chips" role="group" aria-label="Filter messages">
+          {states.map(([id, label]) => (
             <button
               type="button"
-              key={c}
-              aria-pressed={category === c}
-              onClick={() => updateFilter("category", category === c ? undefined : c)}
+              key={id}
+              aria-pressed={flags[id]}
+              onClick={() => updateFilter(id, flags[id] ? undefined : "true")}
             >
-              {c}
+              {label}
+            </button>
+          ))}
+          <i aria-hidden />
+          {kinds.map(([id, label]) => (
+            <button
+              type="button"
+              key={id}
+              aria-pressed={category === id}
+              onClick={() => updateFilter("category", category === id ? undefined : id)}
+            >
+              {label}
             </button>
           ))}
         </div>
       )}
-      {selection.length > 0 && total > items.length && (
-        <button
-          className="wm-all-matching"
-          type="button"
-          onClick={() => setAllMatching(!allMatching)}
-        >
-          {allMatching
-            ? "clear all matching selection"
-            : "select all " + total + " matching conversations"}
-        </button>
+      {firstInbox && (
+        <FirstInbox address={data.mailbox.address} real={data.mode === "production"} />
       )}
-      {desktop && (
-        <div className="v98-mail-columns" aria-hidden>
-          <span>From</span>
-          <span>Subject</span>
-          <span>Received</span>
+      {(view === "trash" || view === "spam") &&
+        !filter.query &&
+        !filter.unread &&
+        !filter.starred &&
+        !filter.attachment &&
+        !category &&
+        !filter.service &&
+        total > 0 && (
+          <div className="wm-list-bar">
+            <Confirm
+              title={"Delete " + count(total, "message") + " in " + title + " forever?"}
+              description={total === 1 ? "You can’t get it back." : "You can’t get them back."}
+              confirm={"Delete " + count(total, "message")}
+              danger
+              trigger={(open) => (
+                <Button onClick={open}>
+                  {"Empty " + title.toLowerCase() + " (" + total + ")"}
+                </Button>
+              )}
+              action={() => runAction("delete", undefined, listedThreads, true)}
+            />
+          </div>
+        )}
+      {filter.query && view !== "search" && (
+        <div className="wm-list-bar">
+          <span>Searched {title} only.</span>
+          <Button onClick={searchAll}>Search all mail</Button>
         </div>
       )}
       <div className="wm-mail-content">
         {mail.isPending ? (
           <Skeleton />
         ) : mail.error ? (
-          <Failure error={mail.error} retry={() => void mail.refetch()} />
-        ) : !items.length ? (
-          <Empty
-            title={
-              filter.query
-                ? "no matches, yet."
-                : view === "inbox"
-                  ? "a little breathing room."
-                  : "nothing here, yet."
-            }
-            description={filter.query ? "try fewer words or different filters." : undefined}
-          >
-            {filter.query && <Button onClick={() => go("inbox")}>back to inbox</Button>}
+          <Failure error={loadError(mail.error)} retry={() => void mail.refetch()} />
+        ) : firstInbox && !items.length ? null : !items.length ? (
+          <Empty {...emptyText(view, title, filter.query, filtered)}>
+            {filtered ? (
+              <Button onClick={clearFilters}>Show all mail here</Button>
+            ) : filter.query ? (
+              view === "search" ? (
+                <Button onClick={() => go("inbox")}>Back to inbox</Button>
+              ) : (
+                <Button onClick={searchAll}>Search all mail</Button>
+              )
+            ) : view === "drafts" || view === "sent" || view === "inbox" ? (
+              <Button onClick={() => void compose()}>New message</Button>
+            ) : (
+              <Button onClick={() => go("inbox")}>Back to inbox</Button>
+            )}
           </Empty>
         ) : (
           <ScrollMail
@@ -565,15 +661,21 @@ export function MailApplication({
                     },
                     organize: (type) => {
                       if (!item.threadId || !selection.includes(item.threadId)) {
-                        setSelection([item.threadId!]);
-                        setAllMatching(false);
-                      }
+                        setActionTargets([item.threadId!]);
+                      } else setActionTargets(null);
                       setActionModal(type);
                     },
                   })}
                   active={!!threadId && threadId === item.threadId}
                   selected={!!item.threadId && selection.includes(item.threadId)}
                   timezone={data.mailbox.timezone}
+                  showPreview={data.mailbox.settings.previews}
+                  labels={data.resources.labels}
+                  onQuick={(type) => void runAction(type, undefined, [item.threadId!])}
+                  onSnooze={() => {
+                    setActionTargets([item.threadId!]);
+                    setActionModal("snooze");
+                  }}
                   onOpen={() => openItem(item)}
                   onSelect={(checked, range) => {
                     const id = item.threadId!,
@@ -592,14 +694,59 @@ export function MailApplication({
             )}
             components={{
               Footer: () =>
-                mail.isFetchingNextPage ? <p className="wm-loading-more">loading more…</p> : null,
+                mail.isFetchingNextPage ? <p className="wm-loading-more">Loading more…</p> : null,
             }}
           />
         )}
       </div>
+      {selection.length > 0 && (
+        <div className="wm-selection" role="toolbar" aria-label="Actions for selected mail">
+          <IconButton label="Clear selection" onClick={clearSelection}>
+            <XIcon size={15} />
+          </IconButton>
+          <span role="status">{(allMatching ? total : selection.length) + " selected"}</span>
+          {total > items.length && allState === "all" && (
+            <button
+              type="button"
+              className="wm-selection-all"
+              onClick={() => setAllMatching(!allMatching)}
+            >
+              {allMatching ? "Only those shown" : "All " + total}
+            </button>
+          )}
+          <IconButton
+            label="Archive selected"
+            disabled={busy}
+            onClick={() => void runAction("archive")}
+          >
+            <ArchiveIcon size={17} />
+          </IconButton>
+          <IconButton
+            label="Move selected to trash"
+            disabled={busy}
+            onClick={() => void runAction("trash")}
+          >
+            <TrashIcon size={17} />
+          </IconButton>
+          <Dropdown
+            label="More actions for selected"
+            items={mailActions({
+              items: items.filter((item) => !!item.threadId && selection.includes(item.threadId)),
+              view,
+              busy,
+              run: (type) => void runAction(type),
+              organize: (type) => {
+                setActionTargets(null);
+                setActionModal(type);
+              },
+            })}
+          >
+            <DotsThreeIcon size={20} />
+          </Dropdown>
+        </div>
+      )}
     </section>
   );
-  const changeSort = () => updateFilter("sort", filter.sort === "newest" ? "oldest" : "newest");
   const reader = (
     <div className="wm-reader-host">
       {threadId ? (
@@ -611,260 +758,94 @@ export function MailApplication({
           back={() => chooseThread(null)}
           action={runAction}
           organize={(type) => {
-            setSelection([threadId]);
+            setActionTargets([threadId]);
             setActionModal(type);
           }}
         />
       ) : (
         <div className="wm-reader-idle">
-          <div className="wm-reader-mark">
-            <Brand href="/" />
-          </div>
-          <p>Select a conversation</p>
-          <span>Read a message here, or start a new one from the toolbar.</span>
-          <button
-            type="button"
-            className="wm-command-hint"
-            onClick={() => useWorkspace.getState().setCommand(true)}
-          >
-            quick actions <kbd>Ctrl K</kbd>
-          </button>
+          <BrandMark size={44} />
+          <p>{data.counts.inbox ? count(data.counts.inbox, "unread message") : "All read"}</p>
+          <span>Pick a message on the left, or use the keyboard.</span>
+          <dl>
+            {[
+              ["J K", "Next and previous"],
+              ["C", "Write"],
+              ["E", "Archive"],
+              ["/", "Search"],
+            ].map(([keys, label]) => (
+              <div key={keys}>
+                <dt>
+                  {keys!.split(" ").map((key) => (
+                    <kbd key={key}>{key}</kbd>
+                  ))}
+                </dt>
+                <dd>{label}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
       )}
     </div>
   );
+  const split = wide && data.mailbox.settings.reader === "split";
   return (
-    <div ref={root} className={desktop ? "v98-mail-root" : undefined}>
-      <div
-        className={"wm " + (desktop ? "v98-mail-app " : "") + (collapsed ? "is-collapsed" : "")}
-        data-density={data.mailbox.settings.density}
-      >
-        <a className="skip-link" href="#wm-main">
-          skip to mail
-        </a>
-        <aside className="wm-sidebar" aria-label="mail navigation">
-          <MailNavigation
-            view={view}
-            settings={settings}
-            desktop={desktop}
-            collapsed={collapsed}
-            toggleCollapse={toggleCollapse}
-            selection={selection}
-            compose={compose}
-            go={go}
-            runAction={runAction}
-            closeNav={() => setNav(false)}
-            clearSelection={clearSelection}
-          />
-        </aside>
-        <Sheet side open={nav} onClose={() => setNav(false)} title="your mailbox">
-          <div className="wm-mobile-navigation">
-            <MailNavigation
-              view={view}
-              settings={settings}
-              desktop={desktop}
-              collapsed={collapsed}
-              toggleCollapse={toggleCollapse}
-              selection={selection}
-              compose={compose}
-              go={go}
-              runAction={runAction}
-              closeNav={() => setNav(false)}
-              clearSelection={clearSelection}
-            />
-          </div>
-        </Sheet>
-        <div className="wm-workspace">
-          <header className="wm-topbar">
-            {desktop && (
-              <Button
-                primary
-                className="v98-new-message"
-                aria-label="New Message"
-                onClick={() => void compose()}
-              >
-                <PencilSimpleIcon size={18} />
-                <span>New Message</span>
-              </Button>
-            )}
-            <IconButton
-              label="open navigation"
-              className="wm-mobile-menu"
-              onClick={() => setNav(true)}
-            >
-              <SidebarSimpleIcon size={22} />
-            </IconButton>
-            <form
-              className="wm-search"
-              onSubmit={(e) => {
-                e.preventDefault();
-                updateFilter("q", query || undefined);
-              }}
-            >
-              <MagnifyingGlassIcon size={19} />
-              <input
-                ref={queryInput}
-                aria-label="search mail"
-                placeholder="search your mail"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key !== "Escape") return;
-                  e.preventDefault();
-                  const applied = search.get("q") || "";
-                  if (query !== applied) setQuery(applied);
-                  else e.currentTarget.blur();
-                }}
-              />
-              {(query || search.get("q")) && (
-                <IconButton
-                  label="clear search"
-                  onClick={() => {
-                    setQuery("");
-                    if (search.get("q")) updateFilter("q", undefined);
-                    queryInput.current?.focus();
-                  }}
-                >
-                  <XIcon size={15} />
-                </IconButton>
-              )}
-              <IconButton
-                label="advanced search"
-                onClick={() => {
-                  const split = splitAdvancedSearch(query);
-                  setSearchText(split.text);
-                  setSearchFields(split.fields);
-                  setAdvanced(true);
-                }}
-              >
-                <FunnelIcon size={17} />
-              </IconButton>
-              <button type="submit" className="wm-search-key" aria-label="submit search">
-                <kbd>↵</kbd>
-              </button>
-            </form>
-            <IconButton
-              label="quick actions"
-              onClick={() => useWorkspace.getState().setCommand(true)}
-            >
-              <span className="wm-key">⌘ K</span>
-            </IconButton>
-          </header>
-          <main id="wm-main" className="wm-main" tabIndex={-1} data-wm-location={motionLocation}>
-            {wide && data.mailbox.settings.reader === "split" ? (
-              <Group
-                disableCursor
-                orientation="horizontal"
-                id="vael-mail-panels"
-                defaultLayout={paneLayout.defaultLayout}
-                onLayoutChanged={paneLayout.onLayoutChanged}
-              >
-                <Panel id="list" defaultSize="43%" minSize="320px" maxSize="60%">
-                  {list}
-                </Panel>
-                <Separator
-                  className="wm-separator"
-                  aria-label="resize message list"
-                  style={{ cursor: "var(--vael-cursor-col-resize, col-resize)" }}
-                  onPointerDown={() => {
-                    document.documentElement.dataset.vaelGesture = "e";
-                  }}
-                  onPointerUp={() => {
-                    delete document.documentElement.dataset.vaelGesture;
-                  }}
-                  onPointerCancel={() => {
-                    delete document.documentElement.dataset.vaelGesture;
-                  }}
-                  onLostPointerCapture={() => {
-                    delete document.documentElement.dataset.vaelGesture;
-                  }}
-                />
-                <Panel id="reader" minSize="350px">
-                  {reader}
-                </Panel>
-              </Group>
-            ) : (
-              <>{threadId ? reader : list}</>
-            )}
-          </main>
-          {(desktop || !online) && (
-            <footer className="wm-statusbar">
-              <span>
-                <span className={"wm-status-dot " + (!online ? "offline" : "")} />
-                <span role="status">
-                  {`${total} conversations${selection.length ? `, ${selection.length} selected` : ""} · ${connectionLabel(connection)}`}
-                </span>
-              </span>
-            </footer>
-          )}
-        </div>
-        <CommandMenu
-          go={go}
-          focusSearch={() => queryInput.current?.focus()}
-          showShortcuts={() => setHelp(true)}
-          contextActions={
-            threadId || selection.length
-              ? [
-                  [
-                    "archive " + (selection.length ? "selected mail" : "conversation"),
-                    () =>
-                      void runAction(
-                        "archive",
-                        undefined,
-                        selection.length ? selection : [threadId!],
-                      ),
-                  ],
-                  [
-                    "trash " + (selection.length ? "selected mail" : "conversation"),
-                    () =>
-                      void runAction(
-                        "trash",
-                        undefined,
-                        selection.length ? selection : [threadId!],
-                      ),
-                  ],
-                  [
-                    "mark as unread",
-                    () =>
-                      void runAction(
-                        "unread",
-                        undefined,
-                        selection.length ? selection : [threadId!],
-                      ),
-                  ],
-                ]
-              : []
-          }
-        />
-        <AdvancedSearchModal
-          open={advanced}
-          onClose={() => setAdvanced(false)}
-          text={searchText}
-          setText={setSearchText}
-          fields={searchFields}
-          setFields={setSearchFields}
-          onSearch={(q) => {
-            setQuery(q);
-            updateFilter("q", q || undefined);
-            setAdvanced(false);
-          }}
-        />
-        <ShortcutsModal open={help} onClose={() => setHelp(false)} go={go} />
-        <ActionModal
-          kind={actionModal}
-          onClose={() => setActionModal(null)}
-          busy={busy}
-          runAction={runAction}
-          go={go}
-          snoozeTime={snoozeTime}
-          setSnoozeTime={setSnoozeTime}
-        />
-        <JobModal
-          job={jobModal}
-          onClose={() => setJobModal(null)}
-          clearSelection={clearSelection}
-        />
-      </div>
+    <div ref={root} className="wm wm-mail" data-density={data.mailbox.settings.density}>
+      {!online && (
+        <p className="wm-offline" role="status">
+          You are offline. This is your saved mail. What you send leaves when you are back.
+        </p>
+      )}
+      <main id="wm-main" className="wm-main" data-layout={split ? "split" : "single"} tabIndex={-1}>
+        {split ? (
+          <Group
+            disableCursor
+            orientation="horizontal"
+            id="vael-mail-panels"
+            defaultLayout={paneLayout.defaultLayout}
+            onLayoutChanged={paneLayout.onLayoutChanged}
+          >
+            <Panel id="list" defaultSize="38%" minSize="300px" maxSize="60%">
+              {list}
+            </Panel>
+            <Separator className="wm-separator" aria-label="Resize the message list" />
+            <Panel id="reader" minSize="380px">
+              {reader}
+            </Panel>
+          </Group>
+        ) : threadId ? (
+          reader
+        ) : (
+          list
+        )}
+      </main>
+      <AdvancedSearchModal
+        open={advanced}
+        onClose={() => setAdvanced(false)}
+        text={searchText}
+        setText={setSearchText}
+        fields={searchFields}
+        setFields={setSearchFields}
+        onSearch={(q) => {
+          setQuery(q);
+          updateFilter("q", q || undefined);
+          setAdvanced(false);
+        }}
+      />
+      <ShortcutsModal open={help} onClose={() => setHelp(false)} go={go} />
+      <ActionModal
+        kind={actionModal}
+        onClose={() => {
+          setActionModal(null);
+          setActionTargets(null);
+        }}
+        busy={busy}
+        runAction={(type, value) => runAction(type, value, actionTargets ?? selection)}
+        go={go}
+        snoozeTime={snoozeTime}
+        setSnoozeTime={setSnoozeTime}
+      />
+      <JobModal job={jobModal} onClose={() => setJobModal(null)} clearSelection={clearSelection} />
     </div>
   );
 }

@@ -9,12 +9,14 @@ import {
 import type { MailAction } from "@/lib/mail/types";
 import { Button, Modal } from "@/ui/controls";
 import { useMail } from "@/features/mailbox/context";
+import { localInputValue, mailDate, snoozeChoices } from "@/lib/mail/date";
 import { ShortcutHelp } from "./shortcut-help";
 export type ActionModalKind = "move" | "label" | "snooze" | "delete";
 export type JobModalState = {
   draftId: string;
   id: string;
   state: string;
+  dueAt?: string;
   rejectedRecipients?: string[];
   recipientResultUnknown?: boolean;
 };
@@ -44,8 +46,8 @@ export function AdvancedSearchModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="find a little faster"
-      description="combine fields with your search. quotes keep phrases together."
+      title="Search"
+      description="Fill in only what you remember."
     >
       <form
         className="wm-form"
@@ -55,12 +57,20 @@ export function AdvancedSearchModal({
         }}
       >
         <label>
-          words
+          Words
           <input type="text" value={text} onChange={(e) => setText(e.target.value)} />
         </label>
         {advancedSearchFields.map((key) => (
           <label key={key}>
-            {key}
+            {
+              {
+                from: "From",
+                to: "To",
+                subject: "Subject",
+                before: "Before this day",
+                after: "After this day",
+              }[key]
+            }
             <input
               type={["before", "after"].includes(key) ? "date" : "text"}
               value={fields[key]}
@@ -68,25 +78,25 @@ export function AdvancedSearchModal({
             />
           </label>
         ))}
-        <p className="wm-muted">also try is:unread, has:attachment, label:work or in:archive.</p>
+        <p className="wm-muted">You can also type is:unread, has:attachment or in:archive.</p>
         <div className="wm-modal-actions">
           <Button
             onClick={() => {
               const saved = joinAdvancedSearch(text, fields);
               void request("saved-searches", "POST", {
-                name: (saved || "saved search").slice(0, 80),
+                name: (saved || "Saved search").slice(0, 80),
                 query: saved || "is:unread",
                 order: data.resources["saved-searches"].length,
               })
                 .then(refresh)
-                .then(() => toast.success("search saved"))
+                .then(() => toast.success("Search saved"))
                 .catch((e) => toast.error(e.message));
             }}
           >
-            save current search
+            Save this search
           </Button>
           <Button type="submit" primary>
-            search
+            Search
           </Button>
         </div>
       </form>
@@ -107,11 +117,11 @@ export function ShortcutsModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="keyboard shortcuts"
+      title="Keyboard shortcuts"
       description={
         data.mailbox.settings.shortcuts
-          ? "single keys are paused while you type."
-          : "single-key shortcuts are turned off in settings."
+          ? "Single keys do nothing while you type."
+          : "Single-key shortcuts are turned off in Settings."
       }
     >
       <ShortcutHelp />
@@ -122,10 +132,10 @@ export function ShortcutsModal({
             go("settings/shortcuts");
           }}
         >
-          shortcut settings
+          Shortcut settings
         </Button>
         <Button primary onClick={onClose}>
-          done
+          Done
         </Button>
       </div>
     </Modal>
@@ -155,16 +165,14 @@ export function ActionModal({
       onClose={onClose}
       title={
         kind === "delete"
-          ? "delete permanently?"
+          ? "Delete this mail forever?"
           : kind === "snooze"
-            ? "give it a little time"
+            ? "Remind me later"
             : kind === "move"
-              ? "move to a space"
-              : "add a label"
+              ? "Move to folder"
+              : "Add a label"
       }
-      description={
-        kind === "delete" ? "this removes the selected mail and cannot be undone." : undefined
-      }
+      description={kind === "delete" ? "You can’t get it back." : undefined}
     >
       {kind === "move" || kind === "label" ? (
         <div className="wm-choice-list">
@@ -180,56 +188,45 @@ export function ActionModal({
               go("settings/organization");
             }}
           >
-            manage spaces
+            Folders and labels
           </Button>
         </div>
       ) : kind === "snooze" ? (
         <div className="wm-form">
-          {[
-            ["later today", 3],
-            ["tomorrow", 24],
-            ["next week", 168],
-          ].map(([label, hours]) => (
-            <Button
-              key={label}
-              busy={busy}
-              onClick={() =>
-                void runAction(
-                  "snooze",
-                  new Date(Date.now() + Number(hours) * 3600000).toISOString(),
-                )
-              }
-            >
-              {label}
-            </Button>
-          ))}
+          {kind === "snooze" &&
+            snoozeChoices().map((choice) => (
+              <Button
+                key={choice.label}
+                busy={busy}
+                onClick={() => void runAction("snooze", choice.at.toISOString())}
+              >
+                {choice.label}
+              </Button>
+            ))}
           <label>
-            choose a time
+            Or choose a time
             <input
               type="datetime-local"
+              min={kind === "snooze" ? localInputValue(new Date()) : undefined}
               value={snoozeTime}
               onChange={(e) => setSnoozeTime(e.target.value)}
             />
           </label>
-          <p className="wm-muted">
-            {
-              "Times use your device time zone. The server returns snoozed mail even while you are away."
-            }
-          </p>
+          <p className="wm-muted">The mail comes back at that time, even while you are away.</p>
           <Button
             primary
             busy={busy}
             disabled={!snoozeTime}
             onClick={() => void runAction("snooze", new Date(snoozeTime).toISOString())}
           >
-            snooze
+            Remind me then
           </Button>
         </div>
       ) : (
         <div className="wm-modal-actions">
-          <Button onClick={onClose}>cancel</Button>
+          <Button onClick={onClose}>Cancel</Button>
           <Button danger busy={busy} onClick={() => void runAction("delete")}>
-            delete permanently
+            Delete forever
           </Button>
         </div>
       )}
@@ -245,7 +242,11 @@ export function JobModal({
   onClose: () => void;
   clearSelection: () => void;
 }) {
-  const { request, refresh } = useMail();
+  const { data, request, refresh } = useMail();
+  const due =
+    job?.state === "scheduled" && job.dueAt
+      ? mailDate(job.dueAt, "EEE d MMM 'at' HH:mm", data.mailbox.timezone)
+      : "";
   return (
     <Modal
       open={!!job}
@@ -255,43 +256,45 @@ export function JobModal({
       }}
       title={
         job?.state === "transport-unknown"
-          ? "delivery is uncertain"
+          ? "We are not sure it was delivered"
           : job?.state === "submitting"
-            ? "submitting your message"
+            ? "Sending your message"
             : job?.state === "sent-copy-pending"
-              ? "saving your Sent copy"
+              ? "Saving your copy in Sent"
               : job?.state === "sent-partial"
-                ? "some recipients were rejected"
+                ? "Some addresses did not accept it"
                 : job?.state === "sent"
-                  ? "accepted by the mail relay"
+                  ? "Your message was sent on"
                   : job?.state === "failed"
-                    ? "submission was rejected"
+                    ? "Your message was not accepted"
                     : job?.state === "blocked"
-                      ? "sending is paused"
-                      : "your message is queued"
+                      ? "Sending is paused"
+                      : job?.state === "scheduled"
+                        ? "Waiting to be sent"
+                        : "Your message is about to be sent"
       }
       description={
         job?.state === "transport-unknown"
-          ? "The relay acknowledgement was lost. Vael will check for acceptance without sending again. Avoid creating another copy until delivery is resolved."
+          ? "We lost the answer from the mail server. We will check again without sending twice. Please don’t send another copy yet."
           : job?.state === "sent-copy-pending"
-            ? "The relay accepted your message. Vael is recovering its Sent copy without sending it again. Relay acceptance does not confirm delivery to the recipient."
+            ? "Your message was accepted. We are still saving your copy. This does not prove it reached the inbox."
             : ["sent", "sent-partial"].includes(job?.state || "")
-              ? "The relay accepted the message for its accepted recipients. This does not confirm delivery to their inboxes."
+              ? "The mail server accepted it. This does not prove it reached the inbox."
               : job?.state === "submitting"
-                ? "Wait for the relay acknowledgement. This submission cannot be cancelled."
-                : "Cancel sending to edit this draft or choose another time."
+                ? "Wait a moment. It can no longer be stopped."
+                : due
+                  ? "It will be sent on " + due + "."
+                  : "Stop it to change the message or pick another time."
       }
     >
       <div className="wm-modal-actions">
         {job?.rejectedRecipients?.length ? (
-          <p role="status">Rejected: {job.rejectedRecipients.join(", ")}</p>
+          <p role="status">Not accepted: {job.rejectedRecipients.join(", ")}</p>
         ) : null}
         {job?.recipientResultUnknown ? (
-          <p role="status">
-            The relay queue confirmed acceptance; individual recipient results are unavailable.
-          </p>
+          <p role="status">The message was accepted. We can’t tell you about each address.</p>
         ) : null}
-        <Button onClick={onClose}>close</Button>
+        <Button onClick={onClose}>Close</Button>
         <Button
           primary
           disabled={!job || !["queued", "scheduled", "blocked", "failed"].includes(job.state)}
@@ -309,7 +312,7 @@ export function JobModal({
               .catch((e) => toast.error(e.message));
           }}
         >
-          cancel & edit
+          Stop and edit
         </Button>
       </div>
     </Modal>

@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const skipped = new Set(["node_modules", "dist", "target", "gen", ".git", "vael98"]);
+const skipped = new Set(["node_modules", "dist", "target", "gen", ".git"]);
 const offences = [];
 
 async function* walk(directory) {

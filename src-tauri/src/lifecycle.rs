@@ -34,7 +34,9 @@ pub fn create_main(app: &AppHandle) -> tauri::Result<tauri::WebviewWindow> {
     {
         builder = builder.decorations(false);
     }
-    builder.build()
+    let window = builder.build()?;
+    crate::recovery::watch(&window);
+    Ok(window)
 }
 
 pub fn show_main(app: &AppHandle) {
@@ -54,7 +56,7 @@ pub fn show_main(app: &AppHandle) {
 }
 
 pub fn show_soon(app: &AppHandle) {
-    if started_hidden() {
+    if stays_hidden(app) {
         return;
     }
     let app = app.clone();
@@ -81,12 +83,34 @@ pub fn quit(app: &AppHandle) {
         realtime.stop();
     }
     crate::verification::save(&state);
+    crate::graphics::finish(&state.data_dir);
     std::thread::spawn(|| {
         std::thread::sleep(EXIT_GRACE);
         std::process::exit(0);
     });
     app.exit(0);
 }
+
+#[cfg(unix)]
+pub fn quit_on_signals(app: &AppHandle) {
+    use tokio::signal::unix::{signal, SignalKind};
+    for kind in [
+        SignalKind::terminate(),
+        SignalKind::interrupt(),
+        SignalKind::hangup(),
+    ] {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            if let Ok(mut stream) = signal(kind) {
+                stream.recv().await;
+                quit(&app);
+            }
+        });
+    }
+}
+
+#[cfg(not(unix))]
+pub fn quit_on_signals(_app: &AppHandle) {}
 
 pub fn on_window_event(window: &tauri::Window, event: &WindowEvent) {
     if let WindowEvent::Focused(true) = event {
@@ -105,8 +129,9 @@ pub fn on_window_event(window: &tauri::Window, event: &WindowEvent) {
     }
 }
 
-pub fn started_hidden() -> bool {
+pub fn stays_hidden(app: &AppHandle) -> bool {
     std::env::args().any(|argument| argument == "--hidden")
+        && app.state::<AppState>().settings().start_hidden
 }
 
 pub fn install_panic_log() {

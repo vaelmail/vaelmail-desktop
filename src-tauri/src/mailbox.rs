@@ -125,6 +125,7 @@ pub fn spawn_pump(app: AppHandle, mut events: mpsc::UnboundedReceiver<Event>) {
                     if status == Status::Connected {
                         set_online(&app, true);
                     }
+                    *app.state::<AppState>().status.lock().unwrap() = status;
                     events::emit(&app, REALTIME_STATUS, status);
                 }
                 Event::Snapshot(frame) => {

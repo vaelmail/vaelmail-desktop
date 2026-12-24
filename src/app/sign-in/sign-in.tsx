@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowUpRightIcon, EyeIcon, EyeSlashIcon } from "@phosphor-icons/react";
+import { ArrowUpRightIcon, EyeIcon, EyeSlashIcon, KeyIcon } from "@phosphor-icons/react";
 import { bridge, BridgeError } from "@/lib/bridge";
 import type { SessionEndReason } from "@/lib/bridge/events";
 import type { SessionOutcome } from "@/lib/bridge/session";
-import { RetroButton, RetroField, RetroInput, RetroPanel } from "@/ui/retro98";
+import { Button } from "@/ui/controls";
 import { BrandMark } from "@/shell/brand";
 import { Wallpaper } from "@/shell/wallpaper";
 import { useSession } from "../session";
@@ -12,29 +12,30 @@ import { PasskeyStep } from "./passkey-step";
 type Step = "key" | "totp" | "recovery" | "passkey";
 
 const notices: Record<SessionEndReason, string> = {
-  expired: "your session expired. sign in again to continue.",
-  revoked: "this device was signed out. sign in again to continue.",
-  signedOut: "you signed out.",
+  expired: "You were signed out because it has been a while. Sign in again.",
+  revoked: "This device was signed out. Sign in again.",
+  signedOut: "You signed out.",
 };
 
 function rejection(outcome: { status: number; code: string }): string {
-  if (outcome.status === 429) return "too many attempts. wait a little before trying again.";
-  if (outcome.code === "verification_expired") return "verification expired. start again.";
-  if (outcome.code === "passkey_declined") return "the request was declined in the browser.";
-  if (outcome.status === 404)
-    return "passkey sign-in isn't available right now. use another method.";
-  if (outcome.status >= 500) return "the account service is unavailable. try again shortly.";
-  return "the number or verification wasn't accepted. check it and try again.";
+  if (outcome.status === 429) return "Too many tries. Wait a few minutes, then try again.";
+  if (outcome.code === "verification_expired") return "This took too long. Start again.";
+  if (outcome.code === "passkey_declined")
+    return "You said no in the browser. Start again if that was a mistake.";
+  if (outcome.status === 404) return "Passkeys don't work right now. Use another way.";
+  if (outcome.status >= 500) return "VaelMail does not answer right now. Try again in a minute.";
+  return "That did not match. Check it and try again.";
 }
 
 function failure(error: unknown): string {
   if (error instanceof BridgeError) {
-    if (error.failure.kind === "offline") return "you appear to be offline. check your connection.";
+    if (error.failure.kind === "offline")
+      return "We can't reach VaelMail. Check your internet and try again.";
     if (error.failure.kind === "challenge") {
-      return `verifying traffic. try again in ${error.failure.retryAfter} seconds.`;
+      return `VaelMail is checking the traffic. Try again in ${error.failure.retryAfter} seconds.`;
     }
   }
-  return "could not sign in. try again.";
+  return "That did not work. Try again.";
 }
 
 export function SignIn() {
@@ -90,7 +91,7 @@ export function SignIn() {
   const submitKey = (event: FormEvent) => {
     event.preventDefault();
     if (!/^[0-9]{16}$/.test(key)) {
-      setError("enter your 16-digit account number.");
+      setError(`An account number has 16 digits. This has ${key.length}.`);
       return;
     }
     void run(async () => {
@@ -113,156 +114,165 @@ export function SignIn() {
 
   const register = () => void bridge.files.openExternal("https://vaelmail.com/register");
 
+  const digits = key.replace(/(\d{4})(?=\d)/g, "$1 ");
+  const twoFactor = step !== "key";
+
   return (
     <div className="vx-signin">
       <aside className="vx-signin-art" aria-hidden>
-        <div className="vx-signin-art-image">
-          <Wallpaper />
-        </div>
+        <Wallpaper />
         <div className="vx-signin-art-copy">
-          <BrandMark className="vx-signin-mark" />
-          <p className="vx-signin-tagline">Mail without a phone number.</p>
-          <p className="vx-signin-sub">
+          <BrandMark size={40} />
+          <p>Mail without a phone number.</p>
+          <span>
             Your account is a 16-digit number. VaelMail never asks for your name, a phone number or
             another email address.
-          </p>
+          </span>
         </div>
       </aside>
       <section className="vx-signin-panel">
-        <div className="vx-signin-card">
-          <div className="vd-signin-body">
-            <h1 className="vd-signin-heading">Sign in</h1>
-            <p className="vx-signin-lead">Enter the account number you got when you signed up.</p>
-            {notice && step === "key" && (
-              <RetroPanel role="status" className="vd-signin-notice">
-                {notices[notice]}
-              </RetroPanel>
-            )}
-            {step === "key" ? (
-              <form onSubmit={submitKey} noValidate aria-busy={busy}>
-                <RetroField label="account number" description="your 16-digit account number">
-                  {(control) => (
-                    <div className="vd-key-row">
-                      <RetroInput
-                        {...control}
-                        ref={field}
-                        name="accountKey"
-                        type={revealed ? "text" : "password"}
-                        inputMode="numeric"
-                        autoComplete="off"
-                        spellCheck={false}
-                        maxLength={16}
-                        value={key}
-                        disabled={busy}
-                        onChange={(event) => {
-                          setKey(event.target.value);
-                          setError("");
-                        }}
-                      />
-                      <RetroButton
-                        aria-label={revealed ? "hide account number" : "show account number"}
-                        aria-pressed={revealed}
-                        disabled={busy}
-                        onClick={() => setRevealed((current) => !current)}
-                      >
-                        {revealed ? (
-                          <EyeSlashIcon size={16} aria-hidden />
-                        ) : (
-                          <EyeIcon size={16} aria-hidden />
-                        )}
-                      </RetroButton>
-                    </div>
-                  )}
-                </RetroField>
-                {error && (
-                  <p className="v98-field-error" role="alert">
-                    {error}
-                  </p>
-                )}
-                <div className="vd-signin-actions">
-                  <RetroButton type="submit" variant="primary" busy={busy}>
-                    {busy ? "checking…" : "sign in"}
-                  </RetroButton>
-                  <RetroButton onClick={register}>
-                    create account <ArrowUpRightIcon size={14} aria-hidden />
-                  </RetroButton>
-                </div>
-                <p className="v98-field-description">
-                  a lost account number cannot be recovered. recovery codes only replace your second
-                  factor.
-                </p>
-              </form>
-            ) : step === "passkey" ? (
-              <PasskeyStep
-                onSignedIn={signedIn}
-                onRecovery={() => choose("recovery")}
-                onTotp={methods.includes("totp") ? () => choose("totp") : undefined}
-                onRestart={restart}
-                describe={rejection}
-              />
-            ) : (
-              <form onSubmit={submitFactor} noValidate aria-busy={busy}>
-                <RetroField
-                  label={step === "totp" ? "authenticator code" : "recovery code"}
-                  description={
-                    step === "totp"
-                      ? "enter the six-digit code from your authenticator app."
-                      : "enter an unused saved recovery code. each code works once."
-                  }
+        <div className="vx-signin-card" key={step}>
+          <h1>{twoFactor ? "One more step" : "Sign in"}</h1>
+          <p className="vx-signin-lead">
+            {step === "key"
+              ? "Use the account number you got when you signed up."
+              : step === "totp"
+                ? "Type the six digits from your authenticator app."
+                : step === "recovery"
+                  ? "Type one of your backup codes. Each code works once."
+                  : "Confirm that it is you with your passkey."}
+          </p>
+          {notice && step === "key" && (
+            <p role="status" className="vx-signin-notice">
+              {notices[notice]}
+            </p>
+          )}
+          {step === "key" ? (
+            <form onSubmit={submitKey} noValidate aria-busy={busy}>
+              <label htmlFor="account-number">Account number</label>
+              <div className="vx-key-field" data-invalid={!!error || undefined}>
+                <KeyIcon size={18} aria-hidden />
+                <input
+                  id="account-number"
+                  ref={field}
+                  name="accountKey"
+                  type={revealed ? "text" : "password"}
+                  inputMode="numeric"
+                  autoComplete="off"
+                  spellCheck={false}
+                  maxLength={revealed ? 19 : 22}
+                  value={revealed ? digits : key}
+                  disabled={busy}
+                  aria-invalid={!!error || undefined}
+                  aria-describedby="signin-help"
+                  onChange={(event) => {
+                    setKey(event.target.value.replace(/\D/g, "").slice(0, 16));
+                    setError("");
+                  }}
+                />
+                <button
+                  type="button"
+                  className="vx-icon-button"
+                  aria-label={revealed ? "Hide the number" : "Show the number"}
+                  title={revealed ? "Hide the number" : "Show the number"}
+                  aria-pressed={revealed}
+                  disabled={busy}
+                  onClick={() => setRevealed((current) => !current)}
                 >
-                  {(control) => (
-                    <RetroInput
-                      {...control}
-                      ref={field}
-                      value={factor}
-                      disabled={busy}
-                      inputMode={step === "totp" ? "numeric" : "text"}
-                      autoComplete="one-time-code"
-                      spellCheck={false}
-                      maxLength={step === "totp" ? 6 : 80}
-                      onChange={(event) => {
-                        setFactor(event.target.value);
-                        setError("");
-                      }}
-                    />
-                  )}
-                </RetroField>
-                {error && (
-                  <p className="v98-field-error" role="alert">
-                    {error}
-                  </p>
+                  {revealed ? <EyeSlashIcon size={17} /> : <EyeIcon size={17} />}
+                </button>
+              </div>
+              <div className="vx-key-progress" aria-hidden>
+                {Array.from({ length: 4 }, (_, group) => (
+                  <i
+                    key={group}
+                    style={{
+                      transform: `scaleX(${Math.max(0, Math.min(4, key.length - group * 4)) / 4})`,
+                    }}
+                  />
+                ))}
+              </div>
+              {error && (
+                <p className="wm-field-error" role="alert">
+                  {error}
+                </p>
+              )}
+              <Button type="submit" primary busy={busy} className="vx-signin-submit">
+                {busy ? "Checking…" : "Sign in"}
+              </Button>
+              <p id="signin-help" className="vx-signin-help">
+                Nobody can look up a lost number, not even us. Backup codes only replace your second
+                step.
+              </p>
+              <button type="button" className="vx-link" onClick={register}>
+                Make a new account <ArrowUpRightIcon size={14} aria-hidden />
+              </button>
+            </form>
+          ) : step === "passkey" ? (
+            <PasskeyStep
+              onSignedIn={signedIn}
+              onRecovery={() => choose("recovery")}
+              onTotp={methods.includes("totp") ? () => choose("totp") : undefined}
+              onRestart={restart}
+              describe={rejection}
+            />
+          ) : (
+            <form onSubmit={submitFactor} noValidate aria-busy={busy}>
+              <label htmlFor="second-factor">
+                {step === "totp" ? "Code from your app" : "Backup code"}
+              </label>
+              <div className="vx-key-field" data-code={step} data-invalid={!!error || undefined}>
+                <input
+                  id="second-factor"
+                  ref={field}
+                  value={factor}
+                  disabled={busy}
+                  inputMode={step === "totp" ? "numeric" : "text"}
+                  autoComplete="one-time-code"
+                  spellCheck={false}
+                  maxLength={step === "totp" ? 6 : 80}
+                  onChange={(event) => {
+                    setFactor(event.target.value);
+                    setError("");
+                  }}
+                />
+              </div>
+              {error && (
+                <p className="wm-field-error" role="alert">
+                  {error}
+                </p>
+              )}
+              <Button
+                type="submit"
+                primary
+                busy={busy}
+                className="vx-signin-submit"
+                disabled={step === "totp" ? !/^\d{6}$/.test(factor) : factor.trim() === ""}
+              >
+                {busy ? "Checking…" : "Continue"}
+              </Button>
+              <div className="vx-signin-other">
+                {step === "totp" && (
+                  <button type="button" className="vx-link" onClick={() => choose("recovery")}>
+                    Use a backup code
+                  </button>
                 )}
-                <div className="vd-signin-actions">
-                  <RetroButton
-                    type="submit"
-                    variant="primary"
-                    busy={busy}
-                    disabled={step === "totp" ? !/^\d{6}$/.test(factor) : factor.trim() === ""}
-                  >
-                    {busy ? "verifying…" : "verify & sign in"}
-                  </RetroButton>
-                  {step === "totp" && (
-                    <RetroButton disabled={busy} onClick={() => choose("recovery")}>
-                      use a recovery code
-                    </RetroButton>
-                  )}
-                  {step === "recovery" && methods.includes("totp") && (
-                    <RetroButton disabled={busy} onClick={() => choose("totp")}>
-                      use authenticator
-                    </RetroButton>
-                  )}
-                  {methods.includes("passkey") && (
-                    <RetroButton disabled={busy} onClick={() => choose("passkey")}>
-                      use passkey
-                    </RetroButton>
-                  )}
-                  <RetroButton disabled={busy} onClick={restart}>
-                    start over
-                  </RetroButton>
-                </div>
-              </form>
-            )}
-          </div>
+                {step === "recovery" && methods.includes("totp") && (
+                  <button type="button" className="vx-link" onClick={() => choose("totp")}>
+                    Use the app
+                  </button>
+                )}
+                {methods.includes("passkey") && (
+                  <button type="button" className="vx-link" onClick={() => choose("passkey")}>
+                    Use a passkey
+                  </button>
+                )}
+                <button type="button" className="vx-link" onClick={restart}>
+                  Start over
+                </button>
+              </div>
+            </form>
+          )}
         </div>
       </section>
     </div>

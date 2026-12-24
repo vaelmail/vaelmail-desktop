@@ -17,7 +17,8 @@ describe("resolveApplication", () => {
     ["/dashboard/billing", "billing"],
     ["/dashboard/data", "data"],
     ["/dashboard/addresses/domains", "domains"],
-    ["/desktop/settings", "desktop-settings"],
+    ["/desktop/settings", "settings"],
+    ["/desktop/appearance", "settings"],
     ["/desktop/about", "about"],
   ])("maps %s to %s", (href, appId) => {
     expect(resolveApplication(href)?.appId).toBe(appId);

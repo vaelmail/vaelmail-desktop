@@ -1,3 +1,4 @@
+import { saveFrom } from "@/app/external-links";
 import { useSession } from "@/app/session";
 import { useEffect, useRef, useState } from "react";
 import { DownloadSimpleIcon, FileTextIcon, EnvelopeIcon } from "@phosphor-icons/react";
@@ -14,6 +15,8 @@ import {
   InlineError,
   VerificationFields,
 } from "./ui";
+const mailExportUrl = "/api/account/mail-export";
+const accountExportUrl = "/api/account/export";
 export function ProductionData() {
   const { account } = useAccount(),
     { data } = useMail();
@@ -25,16 +28,17 @@ export function ProductionData() {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const inFlight = useRef(false);
+  const form = useRef<HTMLFormElement>(null);
+  const [exporting, setExporting] = useState(false);
   const [policyLoading, setPolicyLoading] = useState(true),
     [policyError, setPolicyError] = useState("");
   const [policySaved, setPolicySaved] = useState(false),
     [months, setMonths] = useState("disabled"),
     [storedMonths, setStoredMonths] = useState("disabled");
   useWindowCloseGuard(() => {
-    if (busy || inFlight.current)
-      throw new Error("Wait for the current account request to finish.");
+    if (busy || inFlight.current) throw new Error("Wait for the current request to finish.");
     if (months !== storedMonths)
-      throw new Error("Save or reset your inactivity preference before leaving Your Data.");
+      throw new Error("Save or undo your change before you leave Your data.");
   });
   useEffect(() => {
     const abort = new AbortController();
@@ -53,7 +57,7 @@ export function ProductionData() {
         }
       })
       .catch(() => {
-        if (!abort.signal.aborted) setPolicyError("could not load your inactivity policy.");
+        if (!abort.signal.aborted) setPolicyError("We could not load this choice.");
       })
       .finally(() => {
         if (!abort.signal.aborted) setPolicyLoading(false);
@@ -69,7 +73,7 @@ export function ProductionData() {
       setMonths(value);
       setStoredMonths(value);
     } catch {
-      setPolicyError("could not load your inactivity policy.");
+      setPolicyError("We could not load this choice.");
     } finally {
       setPolicyLoading(false);
     }
@@ -88,13 +92,27 @@ export function ProductionData() {
     setFlow(next);
   }
   async function submit() {
-    if (
-      inFlight.current ||
-      !/^[0-9]{16}$/.test(number) ||
-      (account.security.twoFactor && !factor) ||
-      (flow === "delete" && (!ack || confirmation !== account.address))
-    )
+    if (inFlight.current) return;
+    const missing: [boolean, string, string][] = [
+      [
+        flow === "delete" && confirmation.trim() !== account.address,
+        "[name=confirmation]",
+        "Type your address exactly.",
+      ],
+      [flow === "delete" && !ack, "[name=ack]", "Tick the box first."],
+      [
+        !/^[0-9]{16}$/.test(number),
+        "[name=accountKey]",
+        "Enter all 16 digits of your account number.",
+      ],
+      [account.security.twoFactor && !factor, "[name=factor]", "Enter a code."],
+    ];
+    const gap = missing.find(([failed]) => failed);
+    if (gap) {
+      setError(gap[2]);
+      form.current?.querySelector<HTMLElement>(gap[1])?.focus();
       return;
+    }
     inFlight.current = true;
     setBusy(true);
     setError("");
@@ -104,7 +122,7 @@ export function ProductionData() {
         accountKey: number,
         ...(factor ? { factor } : {}),
         ...(flow === "delete"
-          ? { confirmation }
+          ? { confirmation: confirmation.trim() }
           : { months: months === "disabled" ? null : Number(months) }),
       });
       if (flow === "delete") {
@@ -122,74 +140,90 @@ export function ProductionData() {
         setFactor("");
       }
     } catch (e) {
-      setError((e as Error).message || "could not save this change. try again.");
+      setError((e as Error).message || "We could not save this change. Try again.");
     } finally {
       inFlight.current = false;
       setBusy(false);
     }
   }
+  const runExport = async (path: string) => {
+    setExporting(true);
+    await saveFrom(path);
+    setExporting(false);
+  };
+  const exportMail = (
+    <Button busy={exporting} onClick={() => void runExport(mailExportUrl)}>
+      <DownloadSimpleIcon size={16} aria-hidden />
+      Download all my mail
+    </Button>
+  );
+  const exportState = (
+    <>
+      {exporting && (
+        <p role="status" className="da-muted">
+          Preparing your download...
+        </p>
+      )}
+    </>
+  );
   return (
     <>
       <AccountSection
-        title="export your data"
-        description="download a copy of your account or take your mailbox to another mail app."
+        title="Download your things"
+        description="Keep a copy, or move to another mail app."
       >
         <div className="da-export-row">
           <FileTextIcon size={22} aria-hidden />
           <div>
-            <h3>account data</h3>
-            <p>
-              account settings, addresses and account metadata as JSON. login credentials are
-              excluded.
-            </p>
+            <h3>Account details</h3>
+            <p>Your settings and addresses. No passwords.</p>
           </div>
-          <a className="wm-button" href="/api/account/export" download>
+          <Button busy={exporting} onClick={() => void runExport(accountExportUrl)}>
             <DownloadSimpleIcon size={16} aria-hidden />
-            export JSON
-          </a>
+            Download account details
+          </Button>
         </div>
         <div className="da-export-row">
           <EnvelopeIcon size={22} aria-hidden />
           <div>
-            <h3>mailbox content</h3>
+            <h3>All your mail</h3>
             <p>
-              original email, attachments, saved drafts and pending outgoing copies as mbox. folders
-              are exported sequentially; changes during export may affect the result.
+              Mail, files, drafts and waiting messages in one mbox file, which many mail apps can
+              open. Mail that changes while it is being made may be left out.
             </p>
           </div>
-          <a className="wm-button" href="/api/account/mail-export" download>
-            <DownloadSimpleIcon size={16} aria-hidden />
-            export mbox
-          </a>
+          {exportMail}
         </div>
+        {!flow && exportState}
       </AccountSection>
       <AccountSection
-        title="inactivity deletion"
-        description="choose whether to delete your account after a period without activity."
+        id="setting-inactivity"
+        title="Close my account if I stop using it"
+        description="Off unless you choose a time."
       >
         {policyLoading && (
           <p role="status" className="da-muted">
-            loading inactivity policy…
+            Loading...
           </p>
         )}
         {policyError && (
           <>
             <InlineError message={policyError} />
             <Button disabled={policyLoading} onClick={() => void reloadPolicy()}>
-              retry inactivity policy
+              Try again
             </Button>
           </>
         )}
         <div className="da-setting-row">
           <div>
-            <h3>delete after</h3>
+            <h3>Close it after</h3>
             <p>
-              receiving mail and background polling don&#39;t count. using vael or signing in
-              through a mail app counts. deletion waits until paid access and grace have ended.
+              Mail arriving does not count. Opening VaelMail, or your mail app signing in, does.
+              Nothing is closed while Plus is paid or in its 30 extra days.
             </p>
           </div>
           <VaelSelect
-            aria-label="delete after"
+            aria-label="Close my account after"
             disabled={policyLoading || !!policyError || busy}
             value={months}
             onChange={(e) => {
@@ -197,10 +231,10 @@ export function ProductionData() {
               setPolicySaved(false);
             }}
           >
-            <option value="disabled">disabled</option>
+            <option value="disabled">Never</option>
             {[3, 6, 12, 24].map((m) => (
               <option key={m} value={m}>
-                {m} calendar months
+                {m} months
               </option>
             ))}
           </VaelSelect>
@@ -210,7 +244,7 @@ export function ProductionData() {
             disabled={policyLoading || !!policyError || busy || months === storedMonths}
             onClick={() => open("inactivity")}
           >
-            save inactivity policy
+            Save
           </Button>
           {months !== storedMonths && (
             <Button
@@ -220,39 +254,42 @@ export function ProductionData() {
                 setPolicySaved(false);
               }}
             >
-              reset change
+              Undo change
             </Button>
           )}
           {policySaved && (
             <span role="status" className="da-muted">
-              inactivity policy saved.
+              Saved.
             </span>
           )}
-          {months !== storedMonths && <span className="da-muted">unsaved change</span>}
+          {months !== storedMonths && <span className="da-muted">Not saved yet</span>}
         </div>
       </AccountSection>
       <AccountSection
         danger
-        title="delete your account"
-        description="permanently end access and remove your mailbox. export anything you want to keep first."
+        id="setting-delete-your-account"
+        title="Delete your account"
+        description="Your mailbox is removed for good. Download anything you want to keep first."
       >
         <div className="da-setting-row">
           <div>
-            <h3>permanent deletion</h3>
-            <p>sign-in, mail app access and receiving stop immediately. this cannot be undone.</p>
+            <h3>Delete for good</h3>
+            <p>Sign-in, mail apps and new mail stop at once. This cannot be undone.</p>
           </div>
           <Button danger onClick={() => open("delete")}>
-            delete account
+            Delete account
           </Button>
         </div>
       </AccountSection>
       <AccountDialog
         open={!!flow}
         onClose={close}
-        title={flow === "delete" ? "permanently delete your account?" : "save inactivity policy"}
+        title={flow === "delete" ? "Delete your account for good?" : "Save this choice?"}
       >
         <form
+          ref={form}
           className="wm-form"
+          noValidate
           onSubmit={(e) => {
             e.preventDefault();
             void submit();
@@ -261,16 +298,17 @@ export function ProductionData() {
           {flow === "delete" ? (
             <>
               <p>
-                access, app credentials and receiving stop immediately. live data is purged within
-                24 hours; encrypted backups expire within seven days.
+                Sign-in, mail apps and new mail stop at once. Your mail is wiped within 24 hours.
+                Locked backups are gone within 7 days.
               </p>
               <p>
-                primary and random addresses are permanently retired. custom aliases become
-                available to others after their 24-hour reservation and may receive correspondence
-                intended for you.
+                Your main address and random addresses are never given out again. Other people can
+                take your named aliases after 24 hours, and may get mail meant for you.
               </p>
+              {exportMail}
+              {exportState}
               <label>
-                type {account.address}
+                Type {account.address}
                 <input
                   name="confirmation"
                   value={confirmation}
@@ -284,18 +322,19 @@ export function ProductionData() {
               <label className="da-checkbox">
                 <input
                   type="checkbox"
+                  name="ack"
                   checked={ack}
                   disabled={busy}
                   onChange={(e) => setAck(e.target.checked)}
                 />
-                i understand that deletion is permanent.
+                I understand that this cannot be undone.
               </label>
             </>
           ) : (
             <p>
               {months === "disabled"
-                ? "automatic deletion for inactivity will be disabled."
-                : `your account will be deleted after ${months} calendar months without activity, once paid access and grace have ended.`}
+                ? "Your account will never be deleted for being unused."
+                : `Your account will be deleted after ${months} months without use. Paid time and the 30 extra days come first.`}
             </p>
           )}
           <VerificationFields
@@ -309,20 +348,15 @@ export function ProductionData() {
           <InlineError message={error} />
           <DialogActions>
             <Button disabled={busy} onClick={close}>
-              cancel
+              Cancel
             </Button>
             <Button
               type="submit"
               danger={flow === "delete"}
               primary={flow !== "delete"}
               busy={busy}
-              disabled={
-                !/^[0-9]{16}$/.test(number) ||
-                (account.security.twoFactor && !factor) ||
-                (flow === "delete" && (!ack || confirmation !== account.address))
-              }
             >
-              {flow === "delete" ? "permanently delete account" : "save policy"}
+              {flow === "delete" ? "Delete account" : "Save"}
             </Button>
           </DialogActions>
         </form>

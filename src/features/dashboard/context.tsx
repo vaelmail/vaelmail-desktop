@@ -13,14 +13,12 @@ export function useAccount() {
 }
 export const dateLabel = (value: string | null) =>
   value
-    ? new Intl.DateTimeFormat("en", {
+    ? new Intl.DateTimeFormat("en-GB", {
         day: "numeric",
         month: "short",
         year: "numeric",
         timeZone: "UTC",
-      })
-        .format(new Date(value))
-        .toLowerCase()
+      }).format(new Date(value))
     : "none";
 export const money = (value: number) => `€${Number.isInteger(value) ? value : value.toFixed(2)}`;
 export function downloadText(name: string, text: string) {

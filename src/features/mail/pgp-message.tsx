@@ -6,7 +6,7 @@ import {
   SealWarningIcon,
 } from "@phosphor-icons/react";
 import { ApiError } from "@/lib/mail/client";
-import { formatBytes, type Message } from "@/lib/mail/types";
+import { type Message } from "@/lib/mail/types";
 import { messageSource } from "@/lib/encryption/api";
 import { openUnlockPrompt, useMailboxLock } from "@/lib/encryption/lock-state";
 import { detectPgp } from "@/lib/encryption/pgp-mime";
@@ -15,6 +15,7 @@ import { sanitizeDecryptedHtml } from "@/lib/encryption/sanitize";
 import { useMail } from "@/features/mailbox/context";
 import { MessageFrame } from "./message-frame";
 import { Button } from "@/ui/controls";
+import { sizeText } from "./mail-text";
 
 type State =
   | { status: "decrypting" }
@@ -23,10 +24,10 @@ type State =
   | { status: "failed"; message: string };
 
 const signatureCopy: Record<DecryptResult["signature"], string> = {
-  valid: "signed by the sender · signature verified",
-  invalid: "signature does not match the sender's key",
-  "unknown-key": "signed, but the sender's key is unknown",
-  unsigned: "not signed",
+  valid: "Signed by the sender and checked",
+  invalid: "The signature does not match the sender’s key",
+  "unknown-key": "Signed, but we don’t know the sender’s key",
+  unsigned: "Not signed",
 };
 
 export function PgpMessage({
@@ -84,8 +85,8 @@ export function PgpMessage({
             status: "failed",
             message:
               e instanceof ApiError
-                ? e.message || "the message could not be loaded"
-                : "this message could not be decrypted with your OpenPGP key. it may have been encrypted to a different key.",
+                ? e.message || "We could not load this message."
+                : "Your OpenPGP key could not open this message. It may be locked with another key.",
           });
       }
     })();
@@ -133,13 +134,13 @@ export function PgpMessage({
       </div>
       {state.status === "decrypting" && (
         <p className="wm-muted" role="status">
-          decrypting in your browser…
+          Opening it on this device…
         </p>
       )}
       {state.status === "locked" && (
         <div className="wm-pgp-state">
-          <p>unlock your mailbox to decrypt this message.</p>
-          <Button onClick={openUnlockPrompt}>unlock</Button>
+          <p>Unlock your mailbox to read this message.</p>
+          <Button onClick={openUnlockPrompt}>Unlock</Button>
         </div>
       )}
       {state.status === "failed" && (
@@ -151,7 +152,7 @@ export function PgpMessage({
               setAttempt((n) => n + 1);
             }}
           >
-            try again
+            Try again
           </Button>
         </div>
       )}
@@ -159,37 +160,37 @@ export function PgpMessage({
         <>
           {result.content.protectedSubject && (
             <p className="wm-muted wm-pgp-subject">
-              encrypted subject: <strong>{result.content.protectedSubject}</strong>
+              Locked subject: <strong>{result.content.protectedSubject}</strong>
             </p>
           )}
           {html && (
             <div
               className="wm-message-format"
               role="group"
-              aria-label={`display options for message ${index + 1}`}
+              aria-label={`How to show message ${index + 1}`}
             >
               <button type="button" aria-pressed={!plain} onClick={() => setPlain(false)}>
-                formatted
+                Formatted
               </button>
               <button type="button" aria-pressed={plain} onClick={() => setPlain(true)}>
-                plain text
+                Plain text
               </button>
             </div>
           )}
           {showPlain ? (
             <pre className="wm-plain-message">
-              {result.content.text || "this message has no plain-text content."}
+              {result.content.text || "This message has no plain text version."}
             </pre>
           ) : (
             <MessageFrame
-              title={`decrypted message ${index + 1}`}
+              title={`Unlocked message ${index + 1}`}
               html={html!}
               light={light}
               fontSize={data.mailbox.settings.bodySize}
             />
           )}
           {result.content.attachments.length > 0 && (
-            <div className="wm-attachments" aria-label="encrypted attachments">
+            <div className="wm-attachments" aria-label="Attached files">
               {result.content.attachments.map((file, i) => (
                 <button
                   type="button"
@@ -199,7 +200,7 @@ export function PgpMessage({
                 >
                   <span>
                     <strong>{file.name}</strong>
-                    <small>{formatBytes(file.bytes.length)} · decrypted in your browser</small>
+                    <small>{sizeText(file.bytes.length)}, opened on this device</small>
                   </span>
                   <DownloadSimpleIcon size={18} />
                 </button>

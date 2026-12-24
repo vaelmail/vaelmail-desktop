@@ -27,7 +27,7 @@ export function AttachmentPreview({ file }: { file: Attachment }) {
     const load = async () => {
       try {
         const bytes = await apiBytes("/api/webmail/attachments/" + file.id).catch(() => {
-          throw new Error("this attachment could not be loaded");
+          throw new Error("We could not load this file.");
         });
         if (controller.signal.aborted) return;
         if (file.type === "text/plain") {
@@ -54,7 +54,11 @@ export function AttachmentPreview({ file }: { file: Attachment }) {
         setPages(document.numPages);
       } catch (e) {
         if (active && !(e instanceof DOMException && e.name === "AbortError"))
-          setError((e as Error).message);
+          setError(
+            file.type === "application/pdf"
+              ? "We can’t show this PDF here."
+              : "We can’t show this file here.",
+          );
       }
     };
 
@@ -89,7 +93,7 @@ export function AttachmentPreview({ file }: { file: Attachment }) {
         if (active) setReady(true);
       } catch (e) {
         if (active && !(e instanceof Error && e.name === "RenderingCancelledException"))
-          setError((e as Error).message);
+          setError("We can’t show this PDF here.");
       }
     };
 
@@ -102,13 +106,13 @@ export function AttachmentPreview({ file }: { file: Attachment }) {
   if (error)
     return (
       <p role="alert" className="wm-field-error">
-        {error}. you can still download this file.
+        {error} You can still download it.
       </p>
     );
   if (file.type === "application/pdf")
     return (
       <div className="wm-pdf-preview">
-        {!ready && <p role="status">opening document…</p>}
+        {!ready && <p role="status">Opening the document…</p>}
         <canvas ref={canvas} role="img" aria-label={file.name + ", page " + page} />
         <div className="wm-row">
           <Button
@@ -118,10 +122,10 @@ export function AttachmentPreview({ file }: { file: Attachment }) {
               setPage((p) => p - 1);
             }}
           >
-            previous
+            Previous
           </Button>
           <span>
-            page {page} of {pages || "…"}
+            Page {page} of {pages || "…"}
           </span>
           <Button
             disabled={page >= pages}
@@ -130,7 +134,7 @@ export function AttachmentPreview({ file }: { file: Attachment }) {
               setPage((p) => p + 1);
             }}
           >
-            next
+            Next
           </Button>
         </div>
       </div>
@@ -139,7 +143,7 @@ export function AttachmentPreview({ file }: { file: Attachment }) {
     return ready ? (
       <pre className="wm-text-preview">{text}</pre>
     ) : (
-      <p role="status">opening text…</p>
+      <p role="status">Opening the text…</p>
     );
   if (["image/png", "image/jpeg", "image/gif", "image/webp"].includes(file.type))
     return (
@@ -152,5 +156,5 @@ export function AttachmentPreview({ file }: { file: Attachment }) {
         }}
       />
     );
-  return <p className="wm-muted">download this attachment to view it.</p>;
+  return <p className="wm-muted">Download this file to open it.</p>;
 }

@@ -2,8 +2,9 @@
 
 ## Layers
 
-1. **Interface** (`src`): the Vael98 desktop shell, a window manager and the applications. State lives
-   in React Query for mail data and in small zustand stores for the shell.
+1. **Interface** (`src`): the shell (sidebar, title bar, search, compose panels) and the pages. State
+   lives in React Query for mail data and in small zustand stores for the shell. Styles are plain CSS
+   in `src/styles`, built on the tokens in `tokens.css`.
 2. **Bridge** (`src/lib/bridge`): typed wrappers around Tauri commands and events. One tagged error
    type separates transport failures from HTTP responses.
 3. **Rust core** (`crates/vael-client`): everything that touches the network.
@@ -31,6 +32,17 @@ The socket runs in Rust for the whole signed-in session, including while the win
 snapshot updates the tray badge and triggers notifications, then is forwarded to the interface, which
 applies it to its query cache. When the socket is down the core polls over HTTPS instead.
 
+The task is supervised: if it ever panics it is started again after 30 seconds, and the core polls
+until then. The interface asks for the current status with `realtime_status` once it listens, because
+the first status event can be older than the listener. `crates/vael-client/src/tls.rs` picks the rustls
+provider for the whole process. Two providers are compiled in through different dependencies, and
+without a choice rustls panics on the first WebSocket connection.
+
+## Changes show at once
+
+`src/lib/mail/optimistic.ts` applies archive, trash, star, read and label changes to the query cache
+before the server answers, and returns a function that puts everything back when it refuses.
+
 ## Message rendering
 
 Sanitized message HTML is published to Rust and loaded in a sandboxed frame from the
@@ -38,11 +50,15 @@ Sanitized message HTML is published to Rust and loaded in a sandboxed frame from
 the application policy. Remote images are fetched by Rust after the user grants them and handed to the
 frame as data URLs.
 
+Never animate the message frame itself, not even its opacity. WebKitGTK then often leaves the frame
+unpainted when the reader scrolls while the message loads.
+
 ## Offline cache
 
 Recent mail lists, threads and account data are written to a SQLCipher database keyed by a random
-secret in the system keychain. An encrypted mailbox is not cached unless the user opts in. The cache
-is deleted on sign-out, session end and account deletion. Without a keychain the cache is disabled and
+secret in the system keychain. An encrypted mailbox is not cached unless the user opts in: `cache_open` destroys
+the file as soon as the mailbox counts as encrypted. Locking the mailbox also drops the open threads
+from memory. The cache is deleted on sign-out, session end and account deletion. Without a keychain the cache is disabled and
 the session lives in memory only.
 
 ## Passkey sign-in
@@ -82,3 +98,22 @@ decision, is reopened for review instead of being sent.
 `.app` bundle. When present, settings, data, logs and the web view profile move into `VaelMail Data`
 beside it, secrets go to a file there instead of the keychain, window state is not persisted, and
 autostart, the mail handler and the updater are turned off.
+
+## Graphics and crashes on Linux
+
+WebKitGTK draws through the GPU driver, and some drivers crash it. Three things keep that from taking
+the app down:
+
+- `src-tauri/src/graphics.rs` runs before the web view starts. It turns off explicit sync for NVIDIA on
+  Wayland and the DMA-BUF renderer for NVIDIA on X11. After an unclean exit of the same version it uses
+  the safe path for every card. **Settings, This computer, Drawing the window** overrules it.
+- `src-tauri/src/recovery.rs` reloads the page when its process dies, up to three times a minute.
+- The interface uses plain CSS animations. View transitions take GPU snapshots of the page and are
+  not used.
+
+## Local server and native test
+
+`scripts/dev-server.mjs` serves the sample mailbox from `src/lib/bridge/mock` over HTTP and WebSocket.
+The cargo feature `dev-origin` lets the client talk to it through `VAEL_DEV_ORIGIN`, for loopback
+addresses only. `tests/native` drives the real Linux app through WebKitWebDriver with it, and CI runs
+that on every change. Release builds never enable the feature.

@@ -27,6 +27,15 @@ pub struct CacheSettings {
     pub max_threads: u32,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum GraphicsMode {
+    #[default]
+    Auto,
+    Full,
+    Compatible,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct DesktopSettings {
@@ -38,6 +47,7 @@ pub struct DesktopSettings {
     pub updates: UpdateSettings,
     pub cache: CacheSettings,
     pub proxy: ProxySettings,
+    pub graphics: GraphicsMode,
 }
 
 impl Default for NotificationSettings {
@@ -77,6 +87,7 @@ impl Default for DesktopSettings {
             updates: UpdateSettings::default(),
             cache: CacheSettings::default(),
             proxy: ProxySettings::default(),
+            graphics: GraphicsMode::default(),
         }
     }
 }
@@ -103,7 +114,9 @@ impl SettingsFile {
         if let Some(parent) = self.path.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        std::fs::write(&self.path, serde_json::to_vec_pretty(settings)?)?;
+        let staging = self.path.with_extension("tmp");
+        std::fs::write(&staging, serde_json::to_vec_pretty(settings)?)?;
+        std::fs::rename(&staging, &self.path)?;
         Ok(())
     }
 }

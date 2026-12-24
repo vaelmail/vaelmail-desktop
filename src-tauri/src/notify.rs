@@ -12,6 +12,13 @@ use crate::lifecycle;
 use crate::portable;
 use crate::state::AppState;
 
+#[cfg(target_os = "macos")]
+const SOUND: &str = "Glass";
+#[cfg(target_os = "windows")]
+const SOUND: &str = "Mail";
+#[cfg(all(unix, not(target_os = "macos")))]
+const SOUND: &str = "message-new-email";
+
 fn paused(state: &AppState) -> bool {
     let mut until = state.paused_until.lock().unwrap();
     match *until {
@@ -110,6 +117,9 @@ fn build(app: &AppHandle, title: &str, body: &str) -> Notification {
         .summary(title)
         .body(body)
         .appname(&app.package_info().name);
+    if app.state::<AppState>().settings().notifications.sound {
+        notification.sound_name(SOUND);
+    }
     identify(&mut notification, app);
     notification
 }

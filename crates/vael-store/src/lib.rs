@@ -5,4 +5,4 @@ pub mod settings;
 
 pub use cache::{Cache, CacheEntry, RecoveryRecord};
 pub use error::{Result, StoreError};
-pub use settings::{DesktopSettings, SettingsFile};
+pub use settings::{DesktopSettings, GraphicsMode, SettingsFile};

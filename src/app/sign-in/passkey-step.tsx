@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowUpRightIcon, FingerprintIcon } from "@phosphor-icons/react";
 import { bridge } from "@/lib/bridge";
-import { RetroButton, RetroPanel } from "@/ui/retro98";
+import { Button } from "@/ui/controls";
 
 type Rejection = { status: number; code: string };
 
@@ -49,7 +49,7 @@ export function PasskeyStep({ onSignedIn, onRecovery, onTotp, onRestart, describ
         deadline: Date.now() + result.expiresIn * 1000,
       });
     } catch {
-      setPhase({ kind: "failed", message: "the browser could not be opened. try again." });
+      setPhase({ kind: "failed", message: "Your browser did not open. Try again." });
     }
   };
 
@@ -76,7 +76,7 @@ export function PasskeyStep({ onSignedIn, onRecovery, onTotp, onRestart, describ
     if (!waiting) return;
     const timer = window.setInterval(() => {
       if (Date.now() >= deadline) {
-        setPhase({ kind: "failed", message: "the request expired. start again." });
+        setPhase({ kind: "failed", message: "This took too long. Start again." });
         return;
       }
       tick((value) => value + 1);
@@ -92,46 +92,42 @@ export function PasskeyStep({ onSignedIn, onRecovery, onTotp, onRestart, describ
   useEffect(() => () => void bridge.session.passkeyCancel().catch(() => undefined), []);
 
   return (
-    <div className="vd-passkey" aria-live="polite">
-      <div className="vd-passkey-intro">
+    <div className="vx-passkey" aria-live="polite">
+      <div className="vx-passkey-intro">
         <FingerprintIcon size={32} weight="duotone" aria-hidden />
         <p>
-          passkeys belong to vaelmail.com, so your browser verifies them. we open a one-time link,
-          you approve with your passkey, and this window signs in by itself.
+          Passkeys belong to vaelmail.com, so your browser checks them. We open a link that works
+          once, you approve there, and this window signs in by itself.
         </p>
       </div>
       {phase.kind === "waiting" && (
-        <RetroPanel className="vd-passkey-waiting">
-          <span className="vd-passkey-label">check that the browser shows</span>
-          <strong className="vd-passkey-code">{formatCode(phase.code)}</strong>
-          <span className="vd-passkey-status">
-            <span className="vd-passkey-pulse" aria-hidden />
-            waiting for approval · {remaining(phase.deadline)}
+        <div className="vx-passkey-waiting">
+          <span className="vx-passkey-label">Check that the browser shows</span>
+          <strong className="vx-passkey-code">{formatCode(phase.code)}</strong>
+          <span className="vx-passkey-status">
+            <span className="vx-passkey-pulse" aria-hidden />
+            Waiting for you, {remaining(phase.deadline)}
           </span>
-        </RetroPanel>
+        </div>
       )}
       {phase.kind === "failed" && (
-        <p className="v98-field-error" role="alert">
+        <p className="wm-field-error" role="alert">
           {phase.message}
         </p>
       )}
-      <div className="vd-signin-actions">
+      <div className="vx-signin-actions">
         {phase.kind === "waiting" ? (
-          <RetroButton onClick={() => void open()}>
-            reopen browser <ArrowUpRightIcon size={14} aria-hidden />
-          </RetroButton>
+          <Button onClick={() => void open()}>
+            Open the browser again <ArrowUpRightIcon size={14} aria-hidden />
+          </Button>
         ) : (
-          <RetroButton
-            variant="primary"
-            busy={phase.kind === "opening"}
-            onClick={() => void open()}
-          >
-            continue in browser <ArrowUpRightIcon size={14} aria-hidden />
-          </RetroButton>
+          <Button primary busy={phase.kind === "opening"} onClick={() => void open()}>
+            Continue in the browser <ArrowUpRightIcon size={14} aria-hidden />
+          </Button>
         )}
-        {onTotp && <RetroButton onClick={onTotp}>use authenticator</RetroButton>}
-        <RetroButton onClick={onRecovery}>use a recovery code</RetroButton>
-        <RetroButton onClick={onRestart}>start over</RetroButton>
+        {onTotp && <Button onClick={onTotp}>Use the app</Button>}
+        <Button onClick={onRecovery}>Use a backup code</Button>
+        <Button onClick={onRestart}>Start over</Button>
       </div>
     </div>
   );

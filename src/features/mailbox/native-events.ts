@@ -39,13 +39,13 @@ export function useNativeEvents(): void {
       void openHref(threadId ? `/webmail/inbox?thread=${threadId}` : "/webmail/inbox");
     });
     const challenge = on("challenge:required", ({ retryAfter }) => {
-      toast.message(`VaelMail is verifying traffic. Retrying in ${retryAfter} seconds.`);
+      toast.message(`VaelMail is checking the traffic. It tries again in ${retryAfter} seconds.`);
     });
     const updates = on("updates:available", ({ version }) => {
-      toast.message(`VaelMail ${version} is available.`, {
+      toast.message(`VaelMail ${version} is ready.`, {
         duration: Infinity,
         action: {
-          label: "install and restart",
+          label: "Install and restart",
           onClick: () => void bridge.desktop.updates.install(),
         },
       });

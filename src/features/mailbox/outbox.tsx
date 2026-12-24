@@ -98,7 +98,9 @@ export function OutboxRunner() {
         );
       }
       if (sent) {
-        toast.success(sent === 1 ? "your queued message was sent" : `${sent} queued messages sent`);
+        toast.success(
+          sent === 1 ? "Your waiting message was sent" : `${sent} waiting messages were sent`,
+        );
         await refresh();
       }
     } finally {

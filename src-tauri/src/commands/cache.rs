@@ -27,7 +27,7 @@ fn failure() -> ClientError {
 
 fn ensure_open(state: &AppState) {
     let mut guard = state.cache.lock().unwrap();
-    if guard.is_some() || !state.settings().cache.enabled || !vael_store::secrets::available() {
+    if guard.is_some() || !vael_store::secrets::available() {
         return;
     }
     let Ok(account) = std::fs::read_to_string(last_account_path(state)) else {
@@ -38,10 +38,19 @@ fn ensure_open(state: &AppState) {
     }
 }
 
-#[tauri::command]
+fn discard(state: &AppState) {
+    ensure_open(state);
+    if let Some(cache) = state.cache.lock().unwrap().take() {
+        cache.destroy();
+    }
+    let _ = std::fs::remove_file(last_account_path(state));
+}
+
+#[tauri::command(async)]
 pub fn cache_open(state: State<'_, AppState>, mailbox_id: String, encrypted: bool) -> bool {
     let settings = state.settings();
     if !settings.cache.enabled || (encrypted && !settings.cache.encrypted_mailboxes) {
+        discard(&state);
         return false;
     }
     if !vael_store::secrets::available() {
@@ -65,9 +74,11 @@ pub fn cache_open(state: State<'_, AppState>, mailbox_id: String, encrypted: boo
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn cache_hydrate(state: State<'_, AppState>) -> Hydrated {
-    ensure_open(&state);
+    if state.settings().cache.enabled {
+        ensure_open(&state);
+    }
     let guard = state.cache.lock().unwrap();
     let entries = guard
         .as_ref()
@@ -77,7 +88,7 @@ pub fn cache_hydrate(state: State<'_, AppState>) -> Hydrated {
     Hydrated { saved_at, entries }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn cache_write(state: State<'_, AppState>, entries: Vec<Write>) -> Result<(), ClientError> {
     let guard = state.cache.lock().unwrap();
     let Some(cache) = guard.as_ref() else {
@@ -91,7 +102,7 @@ pub fn cache_write(state: State<'_, AppState>, entries: Vec<Write>) -> Result<()
     cache.write(&pairs, limit).map_err(|_| failure())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn cache_remove(state: State<'_, AppState>, keys: Vec<String>) -> Result<(), ClientError> {
     let guard = state.cache.lock().unwrap();
     match guard.as_ref() {
@@ -100,7 +111,7 @@ pub fn cache_remove(state: State<'_, AppState>, keys: Vec<String>) -> Result<(),
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn cache_remove_prefix(state: State<'_, AppState>, prefix: String) -> Result<(), ClientError> {
     let guard = state.cache.lock().unwrap();
     match guard.as_ref() {
@@ -109,7 +120,7 @@ pub fn cache_remove_prefix(state: State<'_, AppState>, prefix: String) -> Result
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn cache_clear(state: State<'_, AppState>) -> Result<(), ClientError> {
     let guard = state.cache.lock().unwrap();
     match guard.as_ref() {
@@ -118,12 +129,12 @@ pub fn cache_clear(state: State<'_, AppState>) -> Result<(), ClientError> {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn cache_size(state: State<'_, AppState>) -> u64 {
     state.cache.lock().unwrap().as_ref().map_or(0, Cache::size)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn recovery_put(state: State<'_, AppState>, record: RecoveryRecord) -> Result<(), ClientError> {
     let guard = state.cache.lock().unwrap();
     if let Some(cache) = guard.as_ref() {
@@ -135,7 +146,7 @@ pub fn recovery_put(state: State<'_, AppState>, record: RecoveryRecord) -> Resul
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn recovery_list(state: State<'_, AppState>, mailbox_id: String) -> Vec<RecoveryRecord> {
     let guard = state.cache.lock().unwrap();
     if let Some(cache) = guard.as_ref() {
@@ -151,7 +162,7 @@ pub fn recovery_list(state: State<'_, AppState>, mailbox_id: String) -> Vec<Reco
         .collect()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn recovery_remove(state: State<'_, AppState>, key: String) -> Result<(), ClientError> {
     state
         .memory_recovery
@@ -165,7 +176,7 @@ pub fn recovery_remove(state: State<'_, AppState>, key: String) -> Result<(), Cl
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn recovery_clear(state: State<'_, AppState>) -> Result<(), ClientError> {
     state.memory_recovery.lock().unwrap().clear();
     let guard = state.cache.lock().unwrap();

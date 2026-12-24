@@ -2,11 +2,11 @@ import { VaelSelect } from "@/ui/select";
 import { MailLink as Link } from "@/ui/controls";
 import { WorkspaceLink } from "@/shell/app-link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { bridge } from "@/lib/bridge";
 import { useWindowLocation } from "@/shell/window-context";
 import { toast } from "sonner";
 import {
   CheckIcon,
+  DesktopIcon,
   GearSixIcon,
   MagnifyingGlassIcon,
   MoonIcon,
@@ -14,30 +14,50 @@ import {
 } from "@phosphor-icons/react";
 import { recovery } from "@/lib/mail/client";
 import { settingsSections, type Settings } from "@/lib/mail/types";
+import { TextSizeChoice } from "@/shell/text-size";
 import { useMail } from "@/features/mailbox/context";
 import { useWindowCloseGuard } from "@/shell/close-guard";
 import { Button } from "@/ui/controls";
 import { ResourcesPanel } from "./resources";
+import { ComputerSettings, NotificationsSection } from "@/features/computer";
 import { ShortcutHelp } from "./shortcut-help";
 import { PluginsPanel } from "./plugins";
 import { settingId, searchSettings } from "@/lib/mail/settings-registry";
 import { useQuery } from "@tanstack/react-query";
 import { encryptionStatus } from "@/lib/encryption/api";
-import { encryptionQueryKey } from "./composer-pgp";
+import { encryptionQueryKey } from "@/lib/encryption/api";
 const descriptions: Record<string, string> = {
-  appearance: "Theme, text sizing, and message density.",
-  reading: "Reading layout and message view preferences.",
-  compose: "Sending defaults, signatures, and draft options.",
-  notifications: "Mailbox alert and notification preferences.",
-  privacy: "Remote content blocking, tracking protection, and draft storage.",
-  plugins: "Optional extensions for message reading and organization.",
-  organization: "Folders, labels, and saved searches.",
-  rules: "Automatic sorting rules and message filters.",
-  addresses: "Custom addresses and receiving aliases.",
-  storage: "Mailbox disk capacity and retention limits.",
-  shortcuts: "Keyboard navigation and editor shortcuts.",
-  session: "Browser credentials and active sessions.",
+  appearance: "Colors, spacing and text size.",
+  reading: "How your list and your messages behave.",
+  compose: "How new messages start.",
+  notifications: "When VaelMail tells you about mail.",
+  privacy: "What mail is allowed to do.",
+  plugins: "Extra checks while you read and write.",
+  organization: "Folders, labels and saved searches.",
+  rules: "Sort new mail by itself.",
+  shortcuts: "Keys that do things faster.",
+  computer: "How VaelMail behaves on this computer.",
 };
+const sectionLabels: Record<string, string> = {
+  appearance: "Appearance",
+  reading: "Inbox and reading",
+  compose: "Writing",
+  notifications: "Alerts",
+  privacy: "Privacy",
+  plugins: "Extra protection",
+  organization: "Folders and labels",
+  rules: "Rules",
+  shortcuts: "Keyboard",
+  computer: "This computer",
+};
+const sectionGroups: [string, string[]][] = [
+  ["Look", ["appearance", "reading"]],
+  ["Messages", ["compose", "notifications"]],
+  ["Safety", ["privacy", "plugins"]],
+  ["Sorting", ["organization", "rules"]],
+  ["App", ["shortcuts", "computer"]],
+];
+const saveLabels = { idle: "", saving: "Saving", saved: "Saved", failed: "Not saved" };
 export function SettingsPanel({
   section,
   controlTarget,
@@ -68,6 +88,12 @@ export function SettingsPanel({
       ).focus({ preventScroll: true });
     }
   }, [focus, section]);
+  const navRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    navRef.current
+      ?.querySelector<HTMLElement>('[aria-current="page"]')
+      ?.scrollIntoView({ inline: "center", block: "nearest" });
+  }, [section]);
   const [timeStatus, setTimeStatus] = useState<"idle" | "saving" | "saved" | "failed">("idle"),
     [timeError, setTimeError] = useState("");
   const [query, setQuery] = useState(""),
@@ -75,16 +101,32 @@ export function SettingsPanel({
   const current = settingsSections.find(([id]) => id === section) || settingsSections[0];
   const save = <K extends keyof Settings>(key: K, value: Settings[K]) =>
     void setSettings({ [key]: value });
-  const toggle = (key: keyof Settings, title: string, description: string) => (
-    <SettingRow title={title} description={description}>
-      <input
-        className="wm-switch"
-        type="checkbox"
-        role="switch"
-        aria-label={title}
-        checked={!!s[key]}
-        onChange={(e) => save(key, e.target.checked as never)}
-      />
+  const saveTimezone = (zone: string) => {
+    const previous = timezone;
+    setTimezone(zone);
+    setTimeStatus("saving");
+    setTimeError("");
+    void request("timezone", "PATCH", { timezone: zone })
+      .then(refresh)
+      .then(() => setTimeStatus("saved"))
+      .catch((e) => {
+        setTimezone(previous);
+        setTimeStatus("failed");
+        setTimeError(e.message);
+      });
+  };
+  const zones = ["UTC", ...Intl.supportedValuesOf("timeZone").filter((zone) => zone !== "UTC")];
+  if (!zones.includes(timezone)) zones.unshift(timezone);
+  const toggle = (
+    key: keyof Settings,
+    title: string,
+    description: string,
+    anchor?: string,
+    children?: ReactNode,
+  ) => (
+    <SettingRow title={title} description={description} anchor={anchor}>
+      <Switch label={title} checked={!!s[key]} onChange={(on) => save(key, on as never)} />
+      {children}
     </SettingRow>
   );
   const select = <K extends keyof Settings>(
@@ -92,8 +134,9 @@ export function SettingsPanel({
     title: string,
     description: string,
     options: [Settings[K], string][],
+    anchor?: string,
   ) => (
-    <SettingRow title={title} description={description}>
+    <SettingRow title={title} description={description} anchor={anchor}>
       <VaelSelect
         aria-label={title}
         value={String(s[key])}
@@ -113,69 +156,85 @@ export function SettingsPanel({
   const blocks: Record<string, ReactNode> = {
     appearance: (
       <>
-        {select("theme", "color theme", "soft contrast, in every light.", [
-          ["dark", "dark"],
-          ["light", "light"],
-          ["system", "follow device"],
-        ])}
-        <div className="wm-theme-preview" role="group" aria-label="theme previews">
-          {(["dark", "light"] as const).map((theme) => (
-            <button
-              type="button"
-              key={theme}
-              className={theme}
-              aria-pressed={s.theme === theme}
-              onClick={() => save("theme", theme as never)}
-            >
-              <span className="wm-theme-window" aria-hidden="true">
-                <span className="wm-theme-caption">
-                  <i />
-                  <i />
-                  <i />
+        <div
+          className="wm-setting-row wm-setting-colors"
+          id={settingId("color theme")}
+          tabIndex={-1}
+        >
+          <div>
+            <h2>Colors</h2>
+            <p>Choose dark or light.</p>
+          </div>
+          <div className="wm-theme-preview" role="group" aria-label="Colors">
+            {themes.map(([theme, label, Icon]) => (
+              <button
+                type="button"
+                key={theme}
+                className={theme === "system" ? "dark system" : theme}
+                aria-pressed={s.theme === theme}
+                onClick={() => save("theme", theme)}
+              >
+                <span className="wm-theme-window" aria-hidden="true">
+                  <span className="wm-theme-caption">
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                  <span className="wm-theme-body">
+                    <span className="wm-theme-line" />
+                    <span className="wm-theme-line short" />
+                    <span className="wm-theme-chip" />
+                  </span>
                 </span>
-                <span className="wm-theme-body">
-                  <span className="wm-theme-line" />
-                  <span className="wm-theme-line short" />
-                  <span className="wm-theme-chip" />
+                <span className="wm-theme-name">
+                  <Icon size={16} aria-hidden />
+                  {label}
                 </span>
-              </span>
-              <span className="wm-theme-name">
-                {theme === "dark" ? <MoonIcon size={16} /> : <SunIcon size={16} />}
-                {theme}
-              </span>
-            </button>
-          ))}
+              </button>
+            ))}
+          </div>
         </div>
-        {select("density", "inbox density", "make room, or see a little more.", [
-          ["comfortable", "comfortable"],
-          ["compact", "compact"],
+        {select(
+          "density",
+          "Space between messages",
+          "Make room, or see more at once.",
+          [
+            ["comfortable", "Roomy"],
+            ["compact", "Tight"],
+          ],
+          "inbox density",
+        )}
+        {select(
+          "reader",
+          "Where a message opens",
+          "Beside the list works on wide screens.",
+          [
+            ["split", "Beside the list"],
+            ["full", "On its own"],
+          ],
+          "reading pane",
+        )}
+        {select("bodySize", "Message text size", "How big the words in a message are.", [
+          [14, "Small"],
+          [16, "Normal"],
+          [18, "Large"],
         ])}
-        {select("reader", "reading pane", "split keeps your list nearby on larger screens.", [
-          ["split", "split view"],
-          ["full", "full width"],
-        ])}
-        {select("bodySize", "message text size", "change the size of message content.", [
-          [14, "small · 14px"],
-          [16, "standard · 16px"],
-          [18, "large · 18px"],
-        ])}
+        <div className="wm-setting-row" id={settingId("text size everywhere")} tabIndex={-1}>
+          <TextSizeChoice />
+        </div>
       </>
     ),
     reading: (
       <>
-        {toggle(
-          "markRead",
-          "mark as read on open",
-          "turn this off to manage read status yourself.",
-        )}
-        {toggle("grouping", "group conversations", "keep replies in one conversation in the list.")}
-        {select("sort", "default order", "choose which messages greet you first.", [
-          ["newest", "newest first"],
-          ["oldest", "oldest first"],
+        {toggle("markRead", "Mark as read on open", "Turn this off to mark mail yourself.")}
+        {toggle("grouping", "Group conversations", "Keep replies together in the list.")}
+        {select("sort", "Default order", "Which messages come first.", [
+          ["newest", "Newest first"],
+          ["oldest", "Oldest first"],
         ])}
-        {select("afterAction", "after moving a conversation", "choose where reading continues.", [
-          ["next", "open the next conversation"],
-          ["list", "return to the list"],
+        {select("afterAction", "After moving a conversation", "What you see next.", [
+          ["next", "The next conversation"],
+          ["list", "The list"],
         ])}
       </>
     ),
@@ -183,56 +242,60 @@ export function SettingsPanel({
       <>
         {select(
           "defaultIdentity",
-          "default sending identity",
-          "your starting address for new messages.",
+          "Send new mail from",
+          "The address a new message starts with.",
           data.resources.identities.map((i) => [i.id, i.email]),
+          "default sending identity",
         )}
-        {toggle("plainText", "start in plain text", "you can switch format in any composer.")}
-        {select("undoSeconds", "undo send window", "sending waits on the server for this long.", [
-          [0, "send immediately"],
-          [5, "5 seconds"],
-          [10, "10 seconds"],
-          [20, "20 seconds"],
-          [30, "30 seconds"],
-        ])}
-        <SettingRow title="time zone" description="used for mailbox dates and scheduled mail.">
-          <form
-            className="wm-row"
-            onSubmit={(e) => {
-              e.preventDefault();
-              setTimeStatus("saving");
-              setTimeError("");
-              void request("timezone", "PATCH", { timezone })
-                .then(refresh)
-                .then(() => {
-                  setTimeStatus("saved");
-                  toast.success("time zone saved");
-                })
-                .catch((e) => {
-                  setTimeStatus("failed");
-                  setTimeError(e.message);
-                });
-            }}
-          >
-            <input
-              aria-label="mailbox time zone"
+        {toggle(
+          "plainText",
+          "Write without formatting",
+          "You can change this in any message.",
+          "start in plain text",
+        )}
+        {select(
+          "undoSeconds",
+          "Time to take a message back",
+          "A message waits this long before it leaves.",
+          [
+            [0, "No wait"],
+            [5, "5 seconds"],
+            [10, "10 seconds"],
+            [20, "20 seconds"],
+            [30, "30 seconds"],
+          ],
+          "undo send window",
+        )}
+        <SettingRow
+          title="Time zone"
+          anchor="time zone"
+          description="Used for dates and for mail you send later."
+        >
+          <div className="wm-zone">
+            <VaelSelect
+              aria-label="Time zone"
               value={timezone}
-              onChange={(e) => setTimezone(e.target.value)}
-              placeholder="Europe/Berlin"
-              list="mailbox-timezones"
-            />
-            <datalist id="mailbox-timezones">
-              {["UTC", ...Intl.supportedValuesOf("timeZone")].map((zone) => (
-                <option key={zone} value={zone} />
+              onChange={(e) => saveTimezone(e.target.value)}
+              disabled={timeStatus === "saving"}
+            >
+              {zones.map((zone) => (
+                <option key={zone} value={zone}>
+                  {zone.replace(/_/g, " ")}
+                </option>
               ))}
-            </datalist>
-            <Button type="submit" busy={timeStatus === "saving"}>
-              {timeStatus === "failed" ? "retry" : "save"}
+            </VaelSelect>
+            <Button
+              disabled={timeStatus === "saving"}
+              onClick={() => saveTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone)}
+            >
+              Use this device&apos;s time zone
             </Button>
-            <span role={timeStatus === "failed" ? "alert" : "status"}>
-              {timeStatus === "failed" ? timeError : timeStatus === "idle" ? "" : timeStatus}
-            </span>
-          </form>
+            {timeStatus === "failed" ? (
+              <p role="alert">{timeError}</p>
+            ) : (
+              <p role="status">{timeStatus === "saving" ? "Saving" : localTime(timezone)}</p>
+            )}
+          </div>
         </SettingRow>
         <div id={settingId("sending identities")} tabIndex={-1}>
           <ResourcesPanel collection="identities" embedded />
@@ -243,89 +306,65 @@ export function SettingsPanel({
       <>
         {toggle(
           "inAppNotifications",
+          "Alerts inside VaelMail",
+          "When a waiting message leaves or a snoozed one comes back.",
           "mail activity in the app",
-          "hear when queued messages send or snoozed mail returns.",
         )}
-        <SettingRow
-          title="desktop notifications"
-          description="a system permission is requested only when you enable this."
-        >
-          <input
-            className="wm-switch"
-            type="checkbox"
-            role="switch"
-            aria-label="desktop notifications"
-            checked={s.desktopNotifications}
-            onChange={async (e) => {
-              if (!e.target.checked) {
-                await setSettings({ desktopNotifications: false });
-                return;
-              }
-              const permission = await bridge.desktop.requestNotificationPermission();
-              if (permission === "denied") {
-                toast.info("notifications are blocked in your system settings");
-                return;
-              }
-              await setSettings({ desktopNotifications: true });
-            }}
-          />
-        </SettingRow>
+        <div id={settingId("desktop notifications")} tabIndex={-1}>
+          <NotificationsSection />
+        </div>
         <p className="wm-settings-note">
-          scheduled messages and snoozed mail are handled by the server while you are away.
+          Mail you send later still leaves while you are away. Snoozed mail still comes back.
         </p>
       </>
     ),
     plugins: <PluginsPanel />,
+    computer: <ComputerSettings />,
     privacy: (
       <>
         {toggle(
           "localRecovery",
-          "save draft recovery on this device",
-          "off by default. enabling this stores unsaved message content in this browser. local copies are cleared on sign-out, lock, panic lock or account deletion, and are never kept while your mailbox is encrypted.",
-        )}
-        <SettingRow
-          title="local draft recovery"
-          description="clear recovery copies saved on this device. saved mailbox drafts are kept."
-        >
+          "Unsaved drafts on this device",
+          "Off to start. When on, this computer keeps a copy of what you are writing. Signing out or locking deletes it. It is never kept while your mailbox is encrypted.",
+          "local draft recovery",
           <Button
             onClick={() => {
               void recovery.drafts
                 .where("mailboxId")
                 .equals(data.mailbox.id)
                 .delete()
-                .then(() => toast.success("local recovery copies cleared"));
+                .then(() => toast.success("Copies on this device deleted"));
             }}
           >
-            clear local copies
-          </Button>
-        </SettingRow>
+            Delete the copies on this device
+          </Button>,
+        )}
         {toggle(
           "favicons",
+          "Sender logos",
+          "VaelMail fetches the little logo of a sender for you.",
           "website icons",
-          "fetch domain-level favicons through vael. turn off to use local icons only. message images stay separate.",
         )}
         {select(
           "images",
-          "message images",
-          "images stay blocked until you allow them for a message. remote images load through vael and may reveal an open.",
+          "Pictures in messages",
+          "Pictures you allow load through VaelMail. The sender may still learn that you opened the mail.",
           [
-            ["block", "always block"],
-            ["ask", "ask before loading"],
+            ["block", "Never load"],
+            ["ask", "Ask first"],
           ],
+          "message images",
         )}
-        <SettingRow
-          title="message isolation"
-          description="sender html and css are sanitized and isolated. scripts, forms, external stylesheets and web fonts stay blocked."
-        >
-          <span className="wm-badge enabled">always on</span>
-        </SettingRow>
-        <SettingRow
-          title="tracking protection"
-          description="message images make no requests before permission. allowed remote images load through vael without your cookies, referrer or browser IP."
-        >
-          <span className="wm-badge enabled">protected</span>
-        </SettingRow>
-        {<EncryptionNote />}
+        <div className="wm-setting-always">
+          <h2>Always on for you</h2>
+          <p id={settingId("message isolation")} tabIndex={-1}>
+            Messages cannot run code. Scripts and forms inside mail are blocked.
+          </p>
+          <p id={settingId("tracking protection")} tabIndex={-1}>
+            No picture loads before you allow it. Senders do not get your cookies or IP address.
+          </p>
+        </div>
+        <EncryptionNote />
       </>
     ),
     organization: (
@@ -350,106 +389,136 @@ export function SettingsPanel({
       <>
         {toggle(
           "shortcuts",
+          "Keyboard shortcuts",
+          "One-key shortcuts pause while you type.",
           "keyboard shortcuts",
-          "single key shortcuts are paused while you type.",
         )}
         <ShortcutHelp />
       </>
     ),
   };
+  const found = searchSettings(query);
   return (
     <div className="wm-settings" ref={root} data-settings-page={current[0]}>
-      <aside className="wm-settings-nav" aria-label="settings navigation">
-        <div>
-          <GearSixIcon size={22} />
-          <h1>settings</h1>
-        </div>
-        <label className="wm-settings-search">
-          <MagnifyingGlassIcon size={16} />
-          <input
-            aria-label="search settings"
-            placeholder="find a setting"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </label>
-        <nav aria-label="settings categories">
-          {query.trim() && !searchSettings(query).length && (
-            <p role="status" className="wm-muted">
-              no matching controls
-            </p>
-          )}
-          {query.trim()
-            ? searchSettings(query).map((control) => {
-                const ControlLink = control.destination?.startsWith("/dashboard")
-                  ? WorkspaceLink
-                  : Link;
-                return (
-                  <ControlLink
-                    key={control.title}
-                    href={
-                      (control.destination || "/webmail/settings/" + control.section) +
-                      "?control=" +
-                      settingId(control.title)
-                    }
-                    onClick={() => setQuery("")}
-                  >
-                    <strong>{control.title}</strong>
-                    <small>{control.description}</small>
-                  </ControlLink>
-                );
-              })
-            : settingsSections.map(([id, label]) => (
-                <Link
-                  key={id}
-                  href={"/webmail/settings/" + id}
-                  className={current[0] === id ? "active" : ""}
-                >
-                  {label}
-                </Link>
-              ))}
-          <WorkspaceLink href="/dashboard" className="wm-settings-account-link">
-            account dashboard
-          </WorkspaceLink>
-        </nav>
-      </aside>
-      <section className="wm-settings-content">
-        <div className="wm-page-heading">
+      <div className="wm-settings-frame">
+        <aside className="wm-settings-nav" aria-label="Settings navigation">
           <div>
-            <h1>{current[1]}</h1>
-            <p className="wm-muted">{descriptions[current[0]]}</p>
+            <GearSixIcon size={22} aria-hidden />
+            <h1>Settings</h1>
           </div>
-          <span className="wm-autosaved" role="status">
-            {settingsSave.status === "saved" && <CheckIcon size={13} />}
-            {settingsSave.status === "idle"
-              ? "settings loaded"
-              : settingsSave.status === "failed"
-                ? "changes not saved"
-                : settingsSave.status}
-          </span>
-        </div>
-        {settingsSave.status === "failed" && (
-          <div className="wm-settings-save-error" role="alert">
-            <p>{settingsSave.error || "could not save your changes"}</p>
-            <Button onClick={() => void retrySettings()}>retry saving</Button>
+          <label className="wm-settings-search">
+            <MagnifyingGlassIcon size={16} aria-hidden />
+            <input
+              aria-label="Search settings"
+              placeholder="Find a setting"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </label>
+          <nav
+            ref={navRef}
+            aria-label="Settings categories"
+            className={query.trim() ? "searching" : undefined}
+          >
+            {query.trim() && !found.length && (
+              <p role="status" className="wm-muted">
+                Nothing found. Try &quot;dark&quot;, &quot;signature&quot; or &quot;pictures&quot;.
+              </p>
+            )}
+            {query.trim()
+              ? found.map((control) => {
+                  const ControlLink = control.destination?.startsWith("/dashboard")
+                    ? WorkspaceLink
+                    : Link;
+                  return (
+                    <ControlLink
+                      key={control.title}
+                      href={
+                        (control.destination || "/webmail/settings/" + control.section) +
+                        "?control=" +
+                        settingId(control.anchor)
+                      }
+                      onClick={() => setQuery("")}
+                    >
+                      <strong>{control.title}</strong>
+                      <small>{control.description}</small>
+                    </ControlLink>
+                  );
+                })
+              : sectionGroups.map(([group, ids]) => {
+                  const shown = ids;
+                  return (
+                    <div className="wm-settings-group" role="group" aria-label={group} key={group}>
+                      <span aria-hidden="true">{group}</span>
+                      {shown.map((id) => (
+                        <Link
+                          key={id}
+                          href={"/webmail/settings/" + id}
+                          className={current[0] === id ? "active" : ""}
+                          aria-current={current[0] === id ? "page" : undefined}
+                        >
+                          {sectionLabels[id]}
+                        </Link>
+                      ))}
+                    </div>
+                  );
+                })}
+            {!query.trim() && (
+              <div
+                className="wm-settings-group wm-settings-elsewhere"
+                role="group"
+                aria-label="Your account"
+              >
+                <span aria-hidden="true">Your account</span>
+                <WorkspaceLink href="/dashboard/security" className="wm-settings-account-link">
+                  Password and sign-in
+                </WorkspaceLink>
+                <WorkspaceLink href="/dashboard/addresses" className="wm-settings-account-link">
+                  Addresses
+                </WorkspaceLink>
+                <WorkspaceLink href="/dashboard/storage" className="wm-settings-account-link">
+                  Storage and plan
+                </WorkspaceLink>
+              </div>
+            )}
+          </nav>
+        </aside>
+        <section className="wm-settings-content">
+          <div className="wm-page-heading">
+            <div>
+              <h1>{sectionLabels[current[0]]}</h1>
+              <p className="wm-muted">{descriptions[current[0]]}</p>
+            </div>
+            <span className="wm-autosaved" role="status">
+              {settingsSave.status === "saved" && <CheckIcon size={13} aria-hidden />}
+              {saveLabels[settingsSave.status]}
+            </span>
           </div>
-        )}
-        <div className="wm-settings-body">{blocks[current[0]]}</div>
-      </section>
+          {settingsSave.status === "failed" && (
+            <div className="wm-settings-save-error" role="alert">
+              <p>{settingsSave.error || "We could not save your changes."}</p>
+              <Button onClick={() => void retrySettings()}>Try saving again</Button>
+            </div>
+          )}
+          <div className="wm-settings-body">{blocks[current[0]]}</div>
+        </section>
+      </div>
     </div>
   );
 }
 function SettingRow({
   title,
   description,
+  anchor,
   children,
 }: {
   title: string;
   description: string;
+  anchor?: string;
   children: ReactNode;
 }) {
   return (
-    <div className="wm-setting-row" id={settingId(title)} tabIndex={-1}>
+    <div className="wm-setting-row" id={settingId(anchor || title)} tabIndex={-1}>
       <div>
         <h2>{title}</h2>
         <p>{description}</p>
@@ -458,6 +527,50 @@ function SettingRow({
     </div>
   );
 }
+
+function Switch({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (on: boolean) => unknown;
+}) {
+  return (
+    <label className="wm-switch-field">
+      <input
+        className="wm-switch"
+        type="checkbox"
+        role="switch"
+        aria-label={label}
+        checked={checked}
+        onChange={(e) => void onChange(e.target.checked)}
+      />
+      <span aria-hidden="true">{checked ? "On" : "Off"}</span>
+    </label>
+  );
+}
+
+const themes = [
+  ["dark", "Dark", MoonIcon],
+  ["light", "Light", SunIcon],
+  ["system", "Same as my device", DesktopIcon],
+] as const;
+
+function localTime(zone: string) {
+  try {
+    const time = new Intl.DateTimeFormat("en-GB", {
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: zone,
+    }).format(new Date());
+    return "It is " + time + " there now.";
+  } catch {
+    return "";
+  }
+}
+
 function EncryptionNote() {
   const status = useQuery({
     queryKey: encryptionQueryKey,
@@ -469,35 +582,43 @@ function EncryptionNote() {
   if (s && s.state === "disabling")
     return (
       <p className="wm-settings-note">
-        the encrypted mailbox is being turned off: your mail is being stored readable by our servers
-        again, like most email. the running server and its operators will be able to read it.
-        ordinary external email is not end-to-end encrypted.
+        Encryption is being turned off. Your mail is being stored so our servers can read it again,
+        like most email. Ordinary email from outside is not end-to-end encrypted.
       </p>
     );
   if (s && s.state !== "off")
     return (
       <p className="wm-settings-note">
-        your stored mail and backups are stored encrypted with a key only you hold
-        {s.state === "migrating" ? " (existing mail is still being encrypted)" : ""}. our server
-        still sees mail as it arrives, and decrypts it in memory to show it while you are unlocked.
-        OpenPGP messages in this webmail are end-to-end: encrypted and decrypted in your browser
-        only. other external email is not end-to-end encrypted.
+        Your stored mail and backups are locked with a key only you hold
+        {s.state === "migrating" ? " (older mail is still being locked)" : ""}. Our server still
+        sees mail as it arrives, and opens it to show it to you while you are unlocked. OpenPGP
+        messages in this webmail are end-to-end. Other email from outside is not end-to-end
+        encrypted.
       </p>
     );
   return (
-    <p className="wm-settings-note">
-      mail and backups are encrypted at rest. the running server and its operators can read mail.
-      ordinary external email is not end-to-end encrypted.
+    <>
+      <p className="wm-settings-note">
+        Mail and backups are encrypted on disk. Our running servers and the people who run them can
+        read mail. Ordinary email from outside is not end-to-end encrypted.
+      </p>
       {s && (
-        <>
-          {" "}
-          you can turn on an{" "}
-          <WorkspaceLink href="/dashboard/security?control=setting-mailbox-encryption">
-            encrypted mailbox
-          </WorkspaceLink>{" "}
-          so stored mail needs a key only you hold.
-        </>
+        <div className="wm-setting-row">
+          <div>
+            <h2>Encrypted mailbox</h2>
+            <p>
+              Locks your stored mail so we can’t open it. The price: you get a second key, and if
+              you lose it, that mail is gone for good.
+            </p>
+          </div>
+          <WorkspaceLink
+            className="wm-button"
+            href="/dashboard/security?control=setting-mailbox-encryption"
+          >
+            Lock my mailbox
+          </WorkspaceLink>
+        </div>
       )}
-    </p>
+    </>
   );
 }

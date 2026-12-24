@@ -2,17 +2,17 @@ import { SealCheckIcon, SealQuestionIcon, SealWarningIcon } from "@phosphor-icon
 import type { Authenticity } from "@/lib/mail/types";
 
 const label: Record<Authenticity["verdict"], string> = {
-  verified: "verified sender",
-  unverified: "unverified sender",
-  spoofed: "possibly spoofed",
+  verified: "Verified sender",
+  unverified: "Unverified sender",
+  spoofed: "Possibly spoofed",
 };
 
 const sourceCopy: Record<Authenticity["source"], string> = {
-  vael: "checked by VaelMail when the message arrived",
-  legacy: "checked by the old reca.st server when the message arrived",
-  internal: "sent through VaelMail by a signed-in account",
-  own: "sent from this account",
-  none: "no sender checks were recorded for this message",
+  vael: "Checked by VaelMail when the message arrived",
+  legacy: "Checked by the old reca.st server when the message arrived",
+  internal: "Sent through VaelMail by a signed-in account",
+  own: "Sent from this account",
+  none: "No sender checks were recorded for this message",
 };
 
 export function AuthenticityBadge({ authenticity: a }: { authenticity?: Authenticity }) {
@@ -31,22 +31,23 @@ export function AuthenticityBadge({ authenticity: a }: { authenticity?: Authenti
         <span className="wm-auth-label">{label[a.verdict]}</span>
         {warned && (
           <span className="wm-auth-warned">
-            · {a.warnings.length === 1 ? "1 warning" : a.warnings.length + " warnings"}
+            {" "}
+            {a.warnings.length === 1 ? "1 warning" : a.warnings.length + " warnings"}
           </span>
         )}
       </summary>
       <div className="wm-auth-details">
         {a.reasons.length > 0 && (
-          <ul aria-label="reasons">
+          <ul aria-label="Reasons">
             {a.reasons.map((r) => (
               <li key={r}>{r}</li>
             ))}
           </ul>
         )}
         {warned && (
-          <ul aria-label="warnings" className="wm-auth-warnings">
+          <ul aria-label="Warnings" className="wm-auth-warnings">
             {a.warnings.map((w) => (
-              <li key={w}>warning: {w}</li>
+              <li key={w}>Warning: {w}</li>
             ))}
           </ul>
         )}

@@ -11,7 +11,8 @@ import { toast } from "sonner";
 import { BootScreen } from "@/app/boot";
 import { api, ApiError, bridge, on } from "@/lib/bridge";
 import { useConnection } from "@/features/connection/store";
-import { encryptionStatus } from "@/lib/encryption/api";
+import { encryptionQueryKey, encryptionStatus } from "@/lib/encryption/api";
+import { onMailboxLock } from "@/lib/encryption/lock-state";
 import { useTheme } from "@/lib/theme";
 import { SettingsWriter, type SaveSnapshot } from "@/lib/mail/settings-writer";
 import type { Bootstrap, Draft, Settings } from "@/lib/mail/types";
@@ -60,6 +61,10 @@ export function MailboxProvider({ children }: { children: ReactNode }) {
       useConnection.getState().setOnline(value);
     });
     const status = on("realtime:status", (value) => useConnection.getState().setStatus(value));
+    void status
+      .then(() => bridge.realtime.status())
+      .then((value) => useConnection.getState().setStatus(value))
+      .catch(() => undefined);
     return () => {
       void online.then((unlisten) => unlisten());
       void status.then((unlisten) => unlisten());
@@ -80,6 +85,10 @@ export function MailboxProvider({ children }: { children: ReactNode }) {
 function NativeEvents() {
   useNativeEvents();
   return null;
+}
+
+function localTimezone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 }
 
 function broadcast(mailboxId: string) {
@@ -159,27 +168,48 @@ function MailboxGate({ children }: { children: ReactNode }) {
     if (generation.current !== undefined && generation.current !== mailboxGeneration) {
       client.removeQueries({ predicate: (entry) => entry.queryKey[0] !== "bootstrap" });
       void bridge.recovery.clear();
-      toast.info("mailbox refreshed");
+      toast.info("Your mailbox was refreshed");
     }
     generation.current = mailboxGeneration;
   }, [mailboxId, mailboxGeneration, client]);
 
+  const encryption = useQuery({
+    queryKey: encryptionQueryKey,
+    queryFn: ({ signal }) => encryptionStatus(signal),
+    enabled: !!mailboxId,
+    staleTime: 60_000,
+    retry: 1,
+  });
+  const cacheable = encryption.isSuccess
+    ? encryption.data && encryption.data.state !== "off"
+      ? "encrypted"
+      : "plain"
+    : null;
+
   useEffect(() => {
-    if (!mailboxId) return;
+    if (!mailboxId || !cacheable) return;
     let stop: (() => void) | undefined;
     let cancelled = false;
-    void (async () => {
-      const encrypted = await encryptionStatus()
-        .then((status) => !!status && status.state !== "off")
-        .catch(() => false);
-      const opened = await bridge.cache.open(mailboxId, encrypted).catch(() => false);
-      if (opened && !cancelled) stop = startPersistence(client);
-    })();
+    void bridge.cache
+      .open(mailboxId, cacheable === "encrypted")
+      .catch(() => false)
+      .then((opened) => {
+        if (opened && !cancelled) stop = startPersistence(client);
+      });
     return () => {
       cancelled = true;
       stop?.();
     };
-  }, [mailboxId, client]);
+  }, [mailboxId, cacheable, client]);
+
+  useEffect(
+    () =>
+      onMailboxLock(() => {
+        client.removeQueries({ queryKey: ["thread"] });
+        void client.resetQueries({ queryKey: ["mail"] });
+      }),
+    [client],
+  );
 
   useMailSubscriptions(!!mailboxId);
   useActivityPing(mailboxGeneration ?? 0);
@@ -242,10 +272,16 @@ function MailboxGate({ children }: { children: ReactNode }) {
   if (query.isPending) return <BootScreen />;
   if (!data) {
     return (
-      <div className="vd-loading" role="alert">
-        <p>{query.error?.message ?? "could not load your mailbox."}</p>
-        <button type="button" className="v98-button" onClick={() => void query.refetch()}>
-          try again
+      <div className="vx-fault" role="alert">
+        <h2>Your mailbox didn’t load</h2>
+        <p>{query.error?.message ?? "We could not load your mailbox."}</p>
+        <button
+          type="button"
+          className="vx-button"
+          data-primary
+          onClick={() => void query.refetch()}
+        >
+          Try again
         </button>
       </div>
     );
@@ -255,6 +291,7 @@ function MailboxGate({ children }: { children: ReactNode }) {
     ...data,
     mailbox: {
       ...data.mailbox,
+      ...(data.mailbox.timezoneChosen === false ? { timezone: localTimezone() } : {}),
       settings: { ...data.mailbox.settings, ...settingsSave.values },
     },
   };
@@ -285,7 +322,7 @@ function MailboxGate({ children }: { children: ReactNode }) {
       };
       const draft = await request<Draft>("drafts", "POST", payload);
       openLocation({ appId: "compose", href: "/webmail/compose", instanceId: draft.id });
-      await refresh();
+      void refresh().catch(() => undefined);
     } catch (failure) {
       toast.error((failure as Error).message);
     }

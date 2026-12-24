@@ -16,7 +16,7 @@ function run(setup: string, code: string) {
   runInNewContext(setup + '\n(function(){"use strict";' + code + "\n})();", context);
   return context;
 }
-const plainFreeze = 'Object.freeze(Object.prototype);';
+const plainFreeze = "Object.freeze(Object.prototype);";
 
 function signalsScript() {
   const local = /export\s*\{[^}]*?\b([\w$]+) as signal\b/.exec(signals)?.[1];
@@ -31,7 +31,7 @@ describe("Object.prototype hardening", () => {
       /Cannot assign to read only property 'valueOf'/,
     );
     expect(() =>
-      run(plainFreeze, 'function A(){};A.prototype={size:1};A.prototype.constructor=A;'),
+      run(plainFreeze, "function A(){};A.prototype={size:1};A.prototype.constructor=A;"),
     ).toThrow(/read only property 'constructor'/);
   });
   it("lets libraries override built-ins on their own objects", () => {
@@ -45,14 +45,17 @@ describe("Object.prototype hardening", () => {
     expect(ctx.r).toEqual(["a", "own", "hasOwnProperty", "[object Object]", true]);
   });
   it("still blocks prototype pollution", () => {
-    expect(() => run(harden, 'Object.prototype.polluted=1;')).toThrow();
-    expect(() => run(harden, 'Object.prototype.toString=function(){};')).toThrow(
+    expect(() => run(harden, "Object.prototype.polluted=1;")).toThrow();
+    expect(() => run(harden, "Object.prototype.toString=function(){};")).toThrow(
       /read only property 'toString'/,
     );
     expect(() =>
       run(harden, 'Object.defineProperty(Object.prototype,"valueOf",{value:1});'),
     ).toThrow();
-    const ctx = run(harden, 'var o=JSON.parse(\'{"__proto__":{"admin":true}}\');globalThis.r=({}).admin;');
+    const ctx = run(
+      harden,
+      'var o=JSON.parse(\'{"__proto__":{"admin":true}}\');globalThis.r=({}).admin;',
+    );
     expect(ctx.r).toBeUndefined();
   });
 });

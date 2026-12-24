@@ -5,33 +5,68 @@ import { useSortable } from "@dnd-kit/react/sortable";
 import Papa from "papaparse";
 import { toast } from "sonner";
 import {
-  CopyIcon,
+  DeviceMobileIcon,
   DotsSixVerticalIcon,
   DotsThreeIcon,
   EnvelopeIcon,
   PlusIcon,
   StarIcon,
-  TagIcon,
 } from "@phosphor-icons/react";
 import { initials, type Collection, type Resource } from "@/lib/mail/types";
-import { aliasSendingNote, receiveOnlyAliasDomains } from "@/lib/mail-domains";
+import { parseVCards, type VCardResult } from "@/lib/vcard";
 import { useMail } from "@/features/mailbox/context";
-import { WorkspaceLink } from "@/shell/app-link";
-import { Button, Confirm, Dropdown, Empty, IconButton, Modal } from "@/ui/controls";
+import { Button, Dropdown, Empty, IconButton, Modal } from "@/ui/controls";
 import { ProductionDomains } from "./production-domains";
 import { AliasesPanel } from "./aliases";
 import { ResourceForm } from "./alias-shared";
 const titles: Record<Collection, string> = {
-  services: "services",
-  contacts: "contacts",
-  aliases: "aliases",
-  domains: "custom domains",
-  identities: "sending identities",
-  folders: "folders",
-  labels: "labels",
-  rules: "rules",
-  "saved-searches": "saved searches",
+  services: "Services",
+  contacts: "Contacts",
+  aliases: "Aliases",
+  domains: "Your domains",
+  identities: "Sending identities",
+  folders: "Folders",
+  labels: "Labels",
+  rules: "Rules",
+  "saved-searches": "Saved searches",
 };
+const nouns: Record<Collection, string> = {
+  services: "service",
+  contacts: "contact",
+  aliases: "alias",
+  domains: "domain",
+  identities: "identity",
+  folders: "folder",
+  labels: "label",
+  rules: "rule",
+  "saved-searches": "search",
+};
+const emptyText: Record<Collection, string> = {
+  services: "Shops and websites that email you show up here.",
+  contacts: "People you write to show up here.",
+  aliases: "Your extra addresses show up here.",
+  domains: "A domain you own can receive mail here.",
+  identities: "The names and signatures you send with show up here.",
+  folders: "Folders keep your mail sorted.",
+  labels: "Labels mark mail so you find it again.",
+  rules: "A rule sorts new mail for you.",
+  "saved-searches": "Keep a search you use often here.",
+};
+const removeText = (collection: Collection) =>
+  (
+    ({
+      contacts: "Their messages stay.",
+      folders: "Mail in it goes back to the inbox. Rules that use it are turned off.",
+      labels: "Your messages stay. Rules that use it are turned off.",
+      domains: "Its addresses stop receiving mail. Old mail stays.",
+    }) as Partial<Record<Collection, string>>
+  )[collection] ?? "Your mail stays.";
+const plural = (count: number, word: string) => count + " " + word + (count === 1 ? "" : "s");
+const searchable = (row: Resource) =>
+  ["name", "emails", "notes", "address", "description", "email", "query"]
+    .map((key) => String((row as unknown as Record<string, unknown>)[key] ?? ""))
+    .join(" ")
+    .toLowerCase();
 export function ResourcesPanel({
   collection,
   embedded = false,
@@ -57,7 +92,9 @@ function GenericResourcesPanel({
   const Heading = embedded ? "h2" : "h1";
   const dirty = useRef(false),
     [discard, setDiscard] = useState(false);
-  const [pauseWarning, setPauseWarning] = useState<Resource | null>(null);
+  const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null),
+    [removeBusy, setRemoveBusy] = useState(false),
+    [removeError, setRemoveError] = useState("");
   const closeEditor = () => {
     if (dirty.current) setDiscard(true);
     else setEdit(null);
@@ -74,19 +111,10 @@ function GenericResourcesPanel({
     .sort((a, b) => a.order - b.order)
     .filter(
       (r) =>
-        JSON.stringify(r).toLowerCase().includes(query.toLowerCase()) &&
+        searchable(r).includes(query.trim().toLowerCase()) &&
         (collection !== "contacts" || !favorites || ("favorite" in r && r.favorite)),
     );
   const update = async (row: Resource, patch: object) => {
-    if (
-      collection === "aliases" &&
-      "enabled" in patch &&
-      patch.enabled === false &&
-      data.resources.services.filter((s) => s.aliasIds.includes(row.id)).length > 1
-    ) {
-      setPauseWarning(row);
-      return;
-    }
     try {
       await request(collection + "/" + row.id, "PATCH", { ...row, ...patch });
       await refresh();
@@ -109,33 +137,45 @@ function GenericResourcesPanel({
       toast.error((e as Error).message);
     }
   };
-  const copy = async (address: string) => {
+  const erase = async () => {
+    if (!removing) return;
+    setRemoveBusy(true);
+    setRemoveError("");
     try {
-      await navigator.clipboard.writeText(address);
-      toast.success("address copied");
-    } catch {
-      toast.error("clipboard unavailable; select and copy the address");
+      await request(collection + "/" + removing.id, "DELETE");
+      await refresh();
+      setRemoving(null);
+    } catch (e) {
+      setRemoveError((e as Error).message);
+    } finally {
+      setRemoveBusy(false);
     }
   };
+  const filtering = !!query || favorites;
+  const total = data.resources[collection].length;
+  const fixedIdentity = collection === "identities" && data.mode === "production";
   return (
-    <section className={embedded ? "wm-resource-embedded" : "wm-resource-page"}>
+    <section
+      className={
+        (embedded ? "wm-resource-embedded" : "wm-resource-page") +
+        (collection === "contacts" ? " app-contacts" : "")
+      }
+    >
       <div className="wm-page-heading">
         <div>
           <Heading>{titles[collection]}</Heading>
           <p className="wm-muted">
-            {collection === "aliases"
-              ? "extra addresses, all arriving in one inbox. " + aliasSendingNote
-              : collection === "domains"
-                ? "verify your TXT proof and MX records before receiving mail on a custom domain. domains are receive-only."
-                : collection === "rules"
-                  ? "rules run in order on incoming mail. moving, archiving or marking spam ends the chain."
-                  : rows.length + (rows.length === 1 ? " item" : " items")}
+            {collection === "domains"
+              ? "Mail for your domain arrives here. You cannot send from it."
+              : collection === "rules"
+                ? "Rules run in order on new mail. Moving, archiving or marking spam ends the list."
+                : plural(rows.length, collection === "contacts" ? "contact" : "item")}
           </p>
           {data.filtering?.pending && ["rules", "services"].includes(collection) && (
             <p className="wm-muted" role="status">
               {data.filtering.error
-                ? "Filter update failed. Previous filters remain active."
-                : "Filter updates are being applied. Previous filters remain active until then."}
+                ? "Your new rules could not be saved to the mail server. The old ones still work."
+                : "Your rules are being updated. The old ones work until then."}
               {data.filtering.error && (
                 <Button
                   onClick={() => {
@@ -144,71 +184,74 @@ function GenericResourcesPanel({
                       .catch((e) => toast.error(e.message));
                   }}
                 >
-                  retry
+                  Try again
                 </Button>
               )}
             </p>
           )}
         </div>
-        {collection === "identities" ? null : (
+        {fixedIdentity ? null : (
           <Button
             primary
             disabled={collection === "domains" && !data.capabilities.domains}
             onClick={() => setEdit("new")}
           >
             <PlusIcon size={16} />
-            add{" "}
-            {collection === "saved-searches"
-              ? "search"
-              : collection === "aliases"
-                ? "alias"
-                : collection.replace(/s$/, "")}
+            Add {nouns[collection]}
           </Button>
         )}
       </div>
-      {collection === "aliases" && (
-        <div className="wm-quota-row">
-          <span>
-            custom{" "}
-            <strong>
-              {data.resources.aliases.filter((a) => !a.generated).length}/
-              {data.capabilities.customAliases}
-            </strong>
-          </span>
-          <span>
-            random{" "}
-            <strong>
-              {data.resources.aliases.filter((a) => a.generated).length}/
-              {data.mailbox.plan === "plus" ? "unlimited" : data.capabilities.generatedAliases}
-            </strong>
-          </span>
-          <span>{receiveOnlyAliasDomains.map((d) => "@" + d).join(", ")} receive only</span>
-        </div>
-      )}
-      {!embedded && (
+      {!embedded && (total > 0 || collection === "contacts") && (
         <div className="wm-resource-filter">
-          <input
-            aria-label={"search " + collection}
-            placeholder={"find " + collection}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          {collection === "contacts" && (
+          {total > 0 && (
+            <input
+              aria-label={"Search " + titles[collection].toLowerCase()}
+              placeholder={"Find " + titles[collection].toLowerCase()}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          )}
+          {collection === "contacts" && total > 0 && (
             <Button aria-pressed={favorites} onClick={() => setFavorites(!favorites)}>
               <StarIcon size={16} />
-              favorites
+              Favorites
             </Button>
           )}
+          {collection === "contacts" && <PhoneContacts />}
           {collection === "contacts" && <ContactCSV />}
         </div>
       )}
       {!rows.length ? (
         <Empty
-          title={"a place for " + titles[collection] + "."}
-          description={
-            query ? "no matches. try another name." : "add your first one when you're ready."
+          title={
+            query
+              ? "Nothing called “" + query.trim() + "”"
+              : favorites
+                ? "No favorites yet"
+                : "No " + titles[collection].toLowerCase().replace(/^your /, "") + " yet"
           }
-        />
+          description={
+            query
+              ? "Try another word."
+              : favorites
+                ? "Press the star next to a name."
+                : emptyText[collection]
+          }
+        >
+          {query ? (
+            <Button onClick={() => setQuery("")}>Clear search</Button>
+          ) : favorites ? (
+            <Button onClick={() => setFavorites(false)}>Show everyone</Button>
+          ) : fixedIdentity ? null : (
+            <Button
+              primary
+              disabled={collection === "domains" && !data.capabilities.domains}
+              onClick={() => setEdit("new")}
+            >
+              Add {nouns[collection]}
+            </Button>
+          )}
+        </Empty>
       ) : (
         <DragDropProvider
           onDragEnd={(event) => {
@@ -228,23 +271,22 @@ function GenericResourcesPanel({
                 "emails" in row
                   ? row.emails.join(", ")
                   : "description" in row
-                    ? row.description || (row.generated ? "random alias" : "custom alias")
+                    ? row.description
                     : "email" in row
                       ? row.email
                       : "query" in row
                         ? row.query
                         : "conditions" in row
-                          ? row.conditions.length +
-                            " conditions · " +
-                            row.actions.length +
-                            " actions"
+                          ? plural(row.conditions.length, "condition") +
+                            ", " +
+                            plural(row.actions.length, "action")
                           : "verified" in row
                             ? row.verified
-                              ? "verified in demo"
-                              : "pending demo verification"
+                              ? "Ready in the demo"
+                              : "Waiting in the demo"
                             : "";
               return (
-                <SortableRow key={row.id} id={row.id} index={index} disabled={!!query || favorites}>
+                <SortableRow key={row.id} id={row.id} index={index} disabled={filtering}>
                   <span
                     className={
                       "wm-avatar " + (collection === "labels" && "color" in row ? row.color : "")
@@ -252,10 +294,8 @@ function GenericResourcesPanel({
                   >
                     {collection === "contacts" ? (
                       initials(name)
-                    ) : collection === "aliases" ? (
-                      <TagIcon size={18} />
                     ) : (
-                      <span className="wm-dot" />
+                      <span className={"wm-dot " + ("color" in row ? row.color : "")} />
                     )}
                   </span>
                   <button type="button" className="wm-resource-name" onClick={() => setEdit(row)}>
@@ -264,12 +304,13 @@ function GenericResourcesPanel({
                   </button>
                   {"enabled" in row && (
                     <span className={"wm-badge " + (row.enabled ? "enabled" : "")}>
-                      {row.enabled ? "active" : "paused"}
+                      {row.enabled ? "On" : "Off"}
                     </span>
                   )}
                   {"favorite" in row && (
                     <IconButton
-                      label={row.favorite ? "remove favorite" : "favorite contact"}
+                      label={(row.favorite ? "Remove favorite " : "Make favorite ") + name}
+                      aria-pressed={row.favorite}
                       className={row.favorite ? "starred" : ""}
                       onClick={() => void update(row, { favorite: !row.favorite })}
                     >
@@ -278,7 +319,7 @@ function GenericResourcesPanel({
                   )}
                   {"emails" in row && (
                     <IconButton
-                      label={"write to " + name}
+                      label={"Write to " + name}
                       onClick={() =>
                         void compose({
                           to: [{ name: row.name, email: row.emails[0] ?? "" }],
@@ -288,59 +329,45 @@ function GenericResourcesPanel({
                       <EnvelopeIcon size={18} />
                     </IconButton>
                   )}
-                  {"address" in row && (
-                    <>
-                      <WorkspaceLink
-                        className="wm-icon"
-                        aria-label={"view mail for " + row.address}
-                        href={"/webmail/aliases/" + row.id}
-                      >
-                        <EnvelopeIcon size={18} />
-                      </WorkspaceLink>
-                      <IconButton label="copy alias" onClick={() => void copy(row.address)}>
-                        <CopyIcon size={17} />
-                      </IconButton>
-                    </>
-                  )}
                   {collection === "domains" && "verified" in row && !row.verified && (
                     <Button
                       disabled={!data.capabilities.domains}
                       onClick={() => {
                         void request("domains/" + row.id + "/verify", "POST", {})
                           .then(refresh)
-                          .then(() => toast.success("DNS verified"))
+                          .then(() => toast.success("Your records are right."))
                           .catch((e) => toast.error(e.message));
                       }}
                     >
-                      {"check DNS"}
+                      Check records
                     </Button>
                   )}
                   <Dropdown
-                    label={"options for " + name}
+                    label={"More for " + name}
                     items={[
-                      { label: "edit", action: () => setEdit(row) },
+                      { label: "Edit", action: () => setEdit(row) },
                       ...("enabled" in row
                         ? [
                             {
-                              label: row.enabled ? "pause" : "enable",
+                              label: row.enabled ? "Turn off" : "Turn on",
                               action: () => void update(row, { enabled: !row.enabled }),
                             },
                           ]
                         : []),
                       {
-                        label: "move up",
+                        label: "Move up",
                         action: () => void reorder(row.id, Math.max(0, index - 1)),
-                        disabled: index === 0,
+                        disabled: filtering || index === 0,
                       },
                       {
-                        label: "move down",
+                        label: "Move down",
                         action: () => void reorder(row.id, index + 1),
-                        disabled: index === rows.length - 1,
+                        disabled: filtering || index === rows.length - 1,
                       },
                       ...(collection === "rules"
                         ? [
                             {
-                              label: "preview on existing mail",
+                              label: "Try on old mail",
                               action: () => {
                                 void request<{
                                   count: number;
@@ -354,38 +381,22 @@ function GenericResourcesPanel({
                             },
                           ]
                         : []),
+                      ...(fixedIdentity
+                        ? []
+                        : [
+                            {
+                              label: "Remove",
+                              danger: true,
+                              action: () => {
+                                setRemoveError("");
+                                setRemoving({ id: row.id, name });
+                              },
+                            },
+                          ]),
                     ]}
                   >
                     <DotsThreeIcon size={21} />
                   </Dropdown>
-                  {collection === "identities" ? null : (
-                    <Confirm
-                      title={"remove this " + collection.replace(/s$/, "") + "?"}
-                      description={
-                        collection === "folders"
-                          ? "mail in this folder returns to the inbox. rules using this folder are disabled."
-                          : collection === "labels"
-                            ? "the label is removed from mail. messages are kept and rules using this label are disabled."
-                            : collection === "domains"
-                              ? "receive-only recipients on this domain are retired. existing mail is preserved."
-                              : "this item will be removed."
-                      }
-                      trigger={(open) => (
-                        <IconButton label={"remove " + name} onClick={open}>
-                          <span aria-hidden="true">×</span>
-                        </IconButton>
-                      )}
-                      action={async () => {
-                        try {
-                          await request(collection + "/" + row.id, "DELETE");
-                          await refresh();
-                        } catch (e) {
-                          toast.error((e as Error).message);
-                          throw e;
-                        }
-                      }}
-                    />
-                  )}
                 </SortableRow>
               );
             })}
@@ -393,46 +404,31 @@ function GenericResourcesPanel({
         </DragDropProvider>
       )}
       <Modal
-        open={!!pauseWarning}
-        onClose={() => setPauseWarning(null)}
-        title="pause a shared alias?"
-        description={
-          "this stops future mail for all associated services: " +
-          data.resources.services
-            .filter((s) => s.aliasIds.includes(pauseWarning?.id || ""))
-            .map((s) => s.name)
-            .join(", ") +
-          ". existing mail is preserved."
-        }
+        open={!!removing}
+        onClose={() => {
+          if (!removeBusy) setRemoving(null);
+        }}
+        title={"Remove " + (removing?.name ?? "") + "?"}
+        description={removeText(collection)}
       >
+        {removeError && (
+          <p className="wm-field-error" role="alert">
+            {removeError}
+          </p>
+        )}
         <div className="wm-modal-actions">
-          <Button onClick={() => setPauseWarning(null)}>cancel</Button>
-          <Button
-            danger
-            onClick={() => {
-              void request("aliases/" + pauseWarning!.id, "PATCH", {
-                enabled: false,
-              })
-                .then(refresh)
-                .then(() => setPauseWarning(null))
-                .catch((e) => toast.error(e.message));
-            }}
-          >
-            pause shared alias
+          <Button disabled={removeBusy} onClick={() => setRemoving(null)}>
+            Cancel
+          </Button>
+          <Button danger busy={removeBusy} onClick={() => void erase()}>
+            Remove {nouns[collection]}
           </Button>
         </div>
       </Modal>
       <Modal
         open={!!edit}
         onClose={closeEditor}
-        title={
-          (edit === "new" ? "add " : "edit ") +
-          (collection === "identities"
-            ? "identity"
-            : collection === "saved-searches"
-              ? "search"
-              : collection.replace(/s$/, ""))
-        }
+        title={(edit === "new" ? "Add " : "Edit ") + nouns[collection]}
         wide={collection === "rules"}
       >
         {edit && (
@@ -454,30 +450,30 @@ function GenericResourcesPanel({
       <Modal
         open={discard}
         onClose={() => setDiscard(false)}
-        title="leave these changes?"
-        description="your unsaved changes will be discarded."
+        title="Leave without saving?"
+        description="What you typed will be lost."
       >
         <div className="wm-modal-actions">
-          <Button onClick={() => setDiscard(false)}>keep editing</Button>
+          <Button onClick={() => setDiscard(false)}>Keep editing</Button>
           <Button
-            danger
             onClick={() => {
               dirty.current = false;
               setDiscard(false);
               setEdit(null);
             }}
           >
-            discard changes
+            Leave
           </Button>
         </div>
       </Modal>
       <Modal
         open={!!previewRule}
         onClose={() => setPreviewRule(null)}
-        title="apply this rule?"
+        title="Run this rule on old mail?"
         description={
-          previewRule?.count +
-          " existing messages match. actions will be applied to each matching message."
+          previewRule?.count === 1
+            ? "1 message matches. The rule will change it."
+            : (previewRule?.count ?? 0) + " messages match. The rule will change each one."
         }
       >
         <div className="wm-form">
@@ -485,7 +481,7 @@ function GenericResourcesPanel({
             <p key={i}>{s}</p>
           ))}
           <div className="wm-modal-actions">
-            <Button onClick={() => setPreviewRule(null)}>cancel</Button>
+            <Button onClick={() => setPreviewRule(null)}>Cancel</Button>
             <Button
               primary
               onClick={() => {
@@ -497,12 +493,12 @@ function GenericResourcesPanel({
                     .then(refresh)
                     .then(() => {
                       setPreviewRule(null);
-                      toast.success("rule applied");
+                      toast.success("Rule done");
                     })
                     .catch((e) => toast.error(e.message));
               }}
             >
-              apply to matching mail
+              Run rule
             </Button>
           </div>
         </div>
@@ -528,7 +524,7 @@ function SortableRow({
         type="button"
         ref={handleRef}
         className="wm-drag-handle"
-        aria-label="drag to reorder"
+        aria-label="Drag to move"
         disabled={disabled}
       >
         <DotsSixVerticalIcon size={17} />
@@ -546,6 +542,7 @@ function ContactCSV() {
       email: "email",
       notes: "notes",
     }),
+    [over, setOver] = useState(0),
     [open, setOpen] = useState(false),
     [busy, setBusy] = useState(false);
   const headers = Object.keys(rows[0] || {}),
@@ -571,8 +568,20 @@ function ContactCSV() {
   };
   return (
     <>
-      <Button onClick={() => input.current?.click()}>import csv</Button>
-      <Button onClick={exportCSV}>export csv</Button>
+      <Dropdown
+        label="Import or export"
+        className="wm-button app-import-menu"
+        items={[
+          { label: "Import a CSV file", action: () => input.current?.click() },
+          {
+            label: "Export a CSV file",
+            action: exportCSV,
+            disabled: !data.resources.contacts.length,
+          },
+        ]}
+      >
+        Import or export
+      </Dropdown>
       <input
         hidden
         type="file"
@@ -583,17 +592,15 @@ function ContactCSV() {
           e.target.value = "";
           if (!file) return;
           if (file.size > 2e6) {
-            toast.error("choose a csv under 2 mb");
+            toast.error("Pick a CSV file smaller than 2 MB.");
             return;
           }
           Papa.parse<Record<string, string>>(file, {
             header: true,
             skipEmptyLines: true,
             complete: (result) => {
-              if (result.data.length > 1000) {
-                toast.info("CSV exceeds 1,000 contacts; importing the first 1,000 rows");
-              }
               setRows(result.data.slice(0, 1000));
+              setOver(Math.max(0, result.data.length - 1000));
               const keys = result.meta.fields || [];
               setMapping({
                 name: keys.find((k) => /name/i.test(k)) || keys[0] || "",
@@ -610,20 +617,20 @@ function ContactCSV() {
         onClose={() => {
           if (!busy) setOpen(false);
         }}
-        title="import your people"
-        description="map columns, then preview. invalid addresses and existing contacts are skipped."
+        title="Import contacts"
+        description="Check that the columns match. Rows without an email, and people you already have, are left out."
         wide
       >
         <div className="wm-form">
           <div className="wm-csv-mapping">
             {(["name", "email", "notes"] as const).map((field) => (
               <label key={field}>
-                {field}
+                {{ name: "Name", email: "Email", notes: "Notes" }[field]}
                 <VaelSelect
                   value={mapping[field]}
                   onChange={(e) => setMapping((s) => ({ ...s, [field]: e.target.value }))}
                 >
-                  <option value="">none</option>
+                  <option value="">None</option>
                   {headers.map((h) => (
                     <option key={h}>{h}</option>
                   ))}
@@ -632,7 +639,8 @@ function ContactCSV() {
             ))}
           </div>
           <p className="wm-muted">
-            {rows.length} rows · {valid.length} valid email addresses
+            {plural(rows.length, "row")}, {valid.length} with an email address.
+            {over > 0 && " Only the first 1,000 rows are read."}
           </p>
           <div className="wm-csv-preview">
             {rows.slice(0, 5).map((r, i) => (
@@ -662,7 +670,10 @@ function ContactCSV() {
                   })),
                 });
                 await refresh();
-                toast.success(result.imported + " imported · " + result.skipped + " skipped");
+                const left = result.skipped + rows.length - valid.length + over;
+                toast.success(
+                  result.imported + " imported" + (left ? ", " + left + " left out" : ""),
+                );
                 setOpen(false);
               } catch (e) {
                 toast.error((e as Error).message);
@@ -671,9 +682,121 @@ function ContactCSV() {
               }
             }}
           >
-            import contacts
+            Import contacts
           </Button>
         </div>
+      </Modal>
+    </>
+  );
+}
+
+function PhoneContacts() {
+  const { request, refresh } = useMail(),
+    input = useRef<HTMLInputElement>(null),
+    [file, setFile] = useState<VCardResult | null>(null),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  const adding = file?.people.slice(0, 1000) ?? [];
+  const read = async (chosen: File) => {
+    setError("");
+    if (chosen.size > 20e6) {
+      toast.error("This file is too big. Pick one smaller than 20 MB.");
+      return;
+    }
+    try {
+      const parsed = parseVCards(await chosen.text());
+      if (!parsed.found)
+        toast.error("We found no contacts in this file. Pick a .vcf file from your phone.");
+      else setFile(parsed);
+    } catch {
+      toast.error("We could not read this file.");
+    }
+  };
+  const save = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const result = await request<{ imported: number; skipped: number }>(
+        "contacts/import",
+        "POST",
+        {
+          contacts: adding.map((person) => ({ ...person, favorite: false, order: 0 })),
+        },
+      );
+      await refresh();
+      toast.success(
+        plural(result.imported, "contact") +
+          " added" +
+          (result.skipped ? ". " + result.skipped + " you already had." : ""),
+      );
+      setFile(null);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <Button onClick={() => input.current?.click()}>
+        <DeviceMobileIcon size={16} aria-hidden />
+        Bring contacts from your phone
+      </Button>
+      <input
+        hidden
+        type="file"
+        aria-label="Contact file from your phone"
+        accept=".vcf,text/vcard,text/x-vcard"
+        ref={input}
+        onChange={(e) => {
+          const chosen = e.target.files?.[0];
+          e.target.value = "";
+          if (chosen) void read(chosen);
+        }}
+      />
+      <Modal
+        open={!!file}
+        onClose={() => {
+          if (!busy) setFile(null);
+        }}
+        title="Contacts from your phone"
+      >
+        {file && (
+          <div className="wm-form">
+            <p role="status">
+              Found {file.found === 1 ? "1 person" : file.found + " people"}.
+              {file.withoutEmail > 0 &&
+                " " +
+                  file.withoutEmail +
+                  (file.withoutEmail === 1
+                    ? " has no email and will be left out."
+                    : " have no email and will be left out.")}
+              {file.people.length > 1000 && " Only the first 1,000 can be added."}
+            </p>
+            <ul className="app-phone-preview">
+              {adding.slice(0, 5).map((person, i) => (
+                <li key={i}>
+                  <strong>{person.name}</strong>
+                  <span>{person.emails[0]}</span>
+                </li>
+              ))}
+            </ul>
+            {adding.length > 5 && <p className="wm-muted">And {adding.length - 5} more.</p>}
+            {error && (
+              <p className="wm-field-error" role="alert">
+                {error}
+              </p>
+            )}
+            <div className="wm-modal-actions">
+              <Button disabled={busy} onClick={() => setFile(null)}>
+                Cancel
+              </Button>
+              <Button primary busy={busy} disabled={!adding.length} onClick={() => void save()}>
+                Add {adding.length === 1 ? "1 person" : adding.length + " people"}
+              </Button>
+            </div>
+          </div>
+        )}
       </Modal>
     </>
   );

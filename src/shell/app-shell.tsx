@@ -1,9 +1,7 @@
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { applications, type AppId } from "@/lib/desktop/registry";
 import type { DesktopWindow } from "@/lib/desktop/windows";
-import { useTheme } from "@/lib/theme";
-import { RetroThemeScope } from "@/ui/retro98";
-import { appComponents } from "@/apps";
+import { appComponents, warmApps } from "@/apps";
 import { ComposeDock } from "./compose-dock";
 import { Launcher } from "./launcher";
 import { Sidebar, useSidebarCollapsed } from "./sidebar";
@@ -52,7 +50,6 @@ export function AppShell({ onSignOut }: { onSignOut: () => void }) {
   const windows = useDesktop((state) => state.windows);
   const active = useDesktop((state) => state.active);
   const dispatch = useDesktop((state) => state.dispatch);
-  const resolved = useTheme((state) => state.resolved);
   const [collapsed, setCollapsed] = useSidebarCollapsed();
   const content = useRef<HTMLDivElement>(null);
   const views = useMemo(
@@ -84,6 +81,7 @@ export function AppShell({ onSignOut }: { onSignOut: () => void }) {
     if (!useDesktop.getState().windows.some((window) => window.appId !== "compose")) {
       void openHref(applications.mail.href);
     }
+    warmApps();
   }, []);
 
   useEffect(() => {
@@ -105,39 +103,37 @@ export function AppShell({ onSignOut }: { onSignOut: () => void }) {
   }, [title]);
 
   return (
-    <RetroThemeScope theme={resolved === "light" ? "light" : "graphite"}>
-      <div className="vx-app" data-sidebar={collapsed ? "collapsed" : "expanded"}>
-        <ResizeEdges />
-        <TitleBar title={title} signedIn />
-        <div className="vx-body">
-          <Sidebar
-            current={currentApp}
-            collapsed={collapsed}
-            onCollapse={setCollapsed}
-            onSignOut={onSignOut}
-          />
-          <main
-            className="vx-content"
-            ref={content}
-            onPointerDownCapture={() => {
-              if (current && active !== current.id) dispatch({ type: "activate", id: current.id });
-            }}
-          >
-            {views.map((window) => (
-              <ViewFrame
-                key={window.id}
-                id={window.id}
-                visible={window.id === current?.id}
-                label={window.title ?? applications[window.appId].title}
-              >
-                <Content window={window} />
-              </ViewFrame>
-            ))}
-            <ComposeDock render={(window) => <Content window={window} />} />
-          </main>
-        </div>
-        <Launcher />
+    <div className="vx-app" data-sidebar={collapsed ? "collapsed" : "expanded"}>
+      <ResizeEdges />
+      <TitleBar signedIn />
+      <div className="vx-body">
+        <Sidebar
+          current={currentApp}
+          collapsed={collapsed}
+          onCollapse={setCollapsed}
+          onSignOut={onSignOut}
+        />
+        <main
+          className="vx-content"
+          ref={content}
+          onPointerDownCapture={() => {
+            if (current && active !== current.id) dispatch({ type: "activate", id: current.id });
+          }}
+        >
+          {views.map((window) => (
+            <ViewFrame
+              key={window.id}
+              id={window.id}
+              visible={window.id === current?.id}
+              label={window.title ?? applications[window.appId].title}
+            >
+              <Content window={window} />
+            </ViewFrame>
+          ))}
+          <ComposeDock render={(window) => <Content window={window} />} />
+        </main>
       </div>
-    </RetroThemeScope>
+      <Launcher />
+    </div>
   );
 }

@@ -1,30 +1,34 @@
-import { toast } from "sonner";
 import type { SendPreparation } from "@/lib/mail/types";
 import { Button, Modal } from "@/ui/controls";
+import { useState } from "react";
+import { linkAddress } from "./compose-text";
+import { localInputValue, sendLaterChoices } from "@/lib/mail/date";
 
 type Choices = Record<string, "original" | "remove">;
 
 export function AttachmentReminderModal({
   open,
   onReturn,
+  onAdd,
   onSendAnyway,
 }: {
   open: boolean;
   onReturn: () => void;
+  onAdd: () => void;
   onSendAnyway: () => void;
 }) {
   return (
     <Modal
       open={open}
       onClose={onReturn}
-      title="did you mean to attach a file?"
-      description="your message mentions an attachment, but no files are attached."
+      title="Did you mean to attach a file?"
+      description="Your message mentions a file, but none is attached."
     >
       <div className="wm-modal-actions">
-        <Button onClick={onReturn}>return to message</Button>
-        <Button primary onClick={onSendAnyway}>
-          send anyway
+        <Button primary onClick={onAdd}>
+          Add a file
         </Button>
+        <Button onClick={onSendAnyway}>Send without</Button>
       </div>
     </Modal>
   );
@@ -43,13 +47,13 @@ export function UpgradeModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="sending requires vael plus"
-      description="free accounts can receive unlimited email. upgrading to plus unlocks sending, 1 gb storage, custom domains, and unlimited aliases."
+      title="Sending needs Plus"
+      description="Free receives mail. Plus also sends it, holds 1 GB, and adds more addresses and your own domains. Your draft stays saved."
     >
       <div className="wm-modal-actions">
-        <Button onClick={onClose}>keep draft</Button>
+        <Button onClick={onClose}>Keep draft</Button>
         <Button primary onClick={onUpgrade}>
-          get plus (€5 / mo) ↗
+          Get Plus (€5 a month)
         </Button>
       </div>
     </Modal>
@@ -73,8 +77,8 @@ export function PreparationModal({
     <Modal
       open={!!prompt}
       onClose={onCancel}
-      title="some files need your choice"
-      description="these files could not be safely cleaned. choose what to do with each original before sending."
+      title="Some files need your choice"
+      description="We could not remove the hidden details from these files. Choose what to do with each one."
     >
       {prompt?.files
         .filter((f) => f.status === "original-required")
@@ -89,7 +93,7 @@ export function PreparationModal({
                 checked={choices[f.id] === "remove"}
                 onChange={() => setChoices((old) => ({ ...old, [f.id]: "remove" }))}
               />
-              remove attachment
+              Leave this file out
             </label>
             <label>
               <input
@@ -98,18 +102,18 @@ export function PreparationModal({
                 checked={choices[f.id] === "original"}
                 onChange={() => setChoices((old) => ({ ...old, [f.id]: "original" }))}
               />
-              send original this time · metadata may remain
+              Send it as it is. Hidden details may stay.
             </label>
           </fieldset>
         ))}
       <div className="wm-modal-actions">
-        <Button onClick={onCancel}>return to message</Button>
+        <Button onClick={onCancel}>Back to message</Button>
         <Button
           primary
           disabled={prompt?.files.some((f) => f.status === "original-required" && !choices[f.id])}
           onClick={onContinue}
         >
-          continue
+          Continue
         </Button>
       </div>
     </Modal>
@@ -138,21 +142,38 @@ export function ScheduleModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="send at the right time"
-      description={"choose a future time. your device time zone is used (" + zone + ")."}
+      title="Send later"
+      description={"Pick a time. Times are for " + zone.replace(/_/g, " ") + "."}
     >
       <div className="wm-form">
+        <div className="vx-time-choices">
+          {open &&
+            sendLaterChoices().map((choice) => (
+              <Button
+                key={choice.label}
+                aria-pressed={sendAt === localInputValue(choice.at)}
+                onClick={() => setSendAt(localInputValue(choice.at))}
+              >
+                {choice.label}
+              </Button>
+            ))}
+        </div>
         <label>
-          send time (device time zone: {zone})
-          <input type="datetime-local" value={sendAt} onChange={(e) => setSendAt(e.target.value)} />
+          Or choose a time
+          <input
+            type="datetime-local"
+            min={open ? localInputValue(new Date()) : undefined}
+            value={sendAt}
+            onChange={(e) => setSendAt(e.target.value)}
+          />
         </label>
         <p className="wm-muted">
           {production
-            ? "scheduled mail is sent by vael at the selected time. plus sending must remain active."
-            : "scheduled mail is delivered inside the demo on your next visit."}
+            ? "We send it at that time. Your Plus plan must still be active then."
+            : "In the demo it is delivered the next time you visit."}
         </p>
         <Button primary busy={sending} disabled={!sendAt} onClick={onSchedule}>
-          schedule message
+          Schedule message
         </Button>
       </div>
     </Modal>
@@ -165,39 +186,57 @@ export function LinkModal({
   url,
   setUrl,
   onSubmit,
+  onRemove,
 }: {
   open: boolean;
   onClose: () => void;
   url: string;
   setUrl: (value: string) => void;
-  onSubmit: () => void;
+  onSubmit: (href: string) => void;
+  onRemove?: () => void;
 }) {
+  const [problem, setProblem] = useState("");
   return (
-    <Modal open={open} onClose={onClose} title="add a link">
+    <Modal open={open} onClose={onClose} title={onRemove ? "Change link" : "Add a link"}>
       <form
         className="wm-form"
+        noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          if (!/^(https?:\/\/|mailto:)/i.test(url)) {
-            toast.error("use an https, http, or mailto link");
+          const href = linkAddress(url);
+          if (!href) {
+            setProblem("That is not a web address. Try example.com.");
             return;
           }
-          onSubmit();
+          setProblem("");
+          onSubmit(href);
         }}
       >
         <label>
-          link address
+          Web address
           <input
-            type="url"
-            required
+            type="text"
+            inputMode="url"
+            autoCapitalize="none"
+            spellCheck={false}
+            aria-invalid={!!problem}
             value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            placeholder="https://"
+            onChange={(e) => {
+              setProblem("");
+              setUrl(e.target.value);
+            }}
+            placeholder="example.com"
           />
         </label>
+        {problem && (
+          <p className="wm-field-error" role="alert">
+            {problem}
+          </p>
+        )}
         <Button primary type="submit">
-          add link
+          {onRemove ? "Save link" : "Add link"}
         </Button>
+        {onRemove && <Button onClick={onRemove}>Remove link</Button>}
       </form>
     </Modal>
   );
@@ -216,13 +255,13 @@ export function RecoveredDraftModal({
     <Modal
       open={open}
       onClose={() => {}}
-      title="a draft was recovered"
-      description="local changes were saved before the connection ended."
+      title="We found words you had not saved"
+      description="They were kept on this device when the connection dropped."
     >
       <div className="wm-modal-actions">
-        <Button onClick={onUseServer}>use server version</Button>
+        <Button onClick={onUseServer}>Keep the saved copy</Button>
         <Button primary onClick={onRestore}>
-          restore local changes
+          Bring back what I typed
         </Button>
       </div>
     </Modal>
@@ -242,13 +281,13 @@ export function ConflictModal({
     <Modal
       open={open}
       onClose={() => {}}
-      title="this draft changed elsewhere"
-      description="choose the saved version or keep your changes as a separate draft."
+      title="This message was also changed on another device or tab"
+      description="Keep the saved copy, or keep your words as a second draft."
     >
       <div className="wm-modal-actions">
-        <Button onClick={onLoadSaved}>load saved version</Button>
+        <Button onClick={onLoadSaved}>Keep the saved copy</Button>
         <Button primary onClick={onSaveCopy}>
-          save my changes as a copy
+          Save mine as a second draft
         </Button>
       </div>
     </Modal>
