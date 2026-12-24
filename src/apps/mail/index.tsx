@@ -3,5 +3,5 @@ import { useWindow } from "@/shell/window-context";
 
 export default function MailApp() {
   const { href } = useWindow();
-  return <MailApplication location={href} desktop />;
+  return <MailApplication location={href} />;
 }

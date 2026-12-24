@@ -60,11 +60,11 @@ export function Wallpaper() {
   }, []);
 
   return (
-    <div ref={root} className="v98-wallpaper" aria-hidden="true">
-      <div className="v98-wallpaper-scene" />
+    <div ref={root} className="vx-wallpaper" aria-hidden="true">
+      <div className="vx-wallpaper-scene" />
       <svg
         ref={stars}
-        className="v98-wallpaper-stars"
+        className="vx-wallpaper-stars"
         viewBox="0 0 1586 992"
         preserveAspectRatio="xMidYMid slice"
         focusable="false"

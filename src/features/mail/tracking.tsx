@@ -6,19 +6,19 @@ import { useMail } from "@/features/mailbox/context";
 import { Button } from "@/ui/controls";
 export function TrackingBadge({ tracking }: { tracking: OpenTracking }) {
   const text = tracking.firstOpenedAt
-    ? "seen"
+    ? "Seen"
     : tracking.state === "expired"
-      ? "tracking expired"
+      ? "Tracking ended"
       : tracking.state === "stopped"
-        ? "tracking stopped"
-        : "tracking on";
+        ? "Tracking stopped"
+        : "Tracking on";
   return (
     <span
       className={`wm-tracking-badge ${tracking.firstOpenedAt ? "seen" : ""}`}
       title={
         tracking.firstOpenedAt
-          ? "the tracking pixel was requested; this does not prove a person read the message"
-          : "no pixel request recorded; images may be blocked"
+          ? "The tracking picture was loaded. This does not prove a person read it."
+          : "Nothing has loaded the tracking picture. Images may be blocked."
       }
     >
       <EyeIcon size={13} />
@@ -36,22 +36,22 @@ export function TrackingDetails({ tracking }: { tracking: OpenTracking }) {
     <details className="wm-tracking-details">
       <summary>
         <TrackingBadge tracking={tracking} />
-        <span>tracking details</span>
+        <span>Tracking details</span>
       </summary>
       <p>
         {tracking.firstOpenedAt
-          ? `first pixel request: ${mailDate(tracking.firstOpenedAt, "PPpp", data.mailbox.timezone)}.`
-          : "no pixel request has been recorded."}{" "}
-        Image proxies and scanners may trigger Seen, while blocked images may hide opens. One pixel
-        covers the whole message; it does not identify a recipient.
+          ? `First loaded: ${mailDate(tracking.firstOpenedAt, "PPpp", data.mailbox.timezone)}.`
+          : "Nothing has loaded it yet."}{" "}
+        Mail scanners can mark it as Seen, and blocked images can hide that it was read. It does not
+        tell you which person opened it.
       </p>
       {tracking.expiresAt && (
         <p>
           {tracking.state === "stopped"
-            ? "tracking stopped. Original window ends"
+            ? "Tracking stopped. It would have ended"
             : windowEnded
-              ? "tracking window ended"
-              : "tracking expires"}{" "}
+              ? "Tracking ended"
+              : "Tracking ends"}{" "}
           {mailDate(tracking.expiresAt, "PP", data.mailbox.timezone)}.
         </p>
       )}
@@ -71,7 +71,7 @@ export function TrackingDetails({ tracking }: { tracking: OpenTracking }) {
             }
           }}
         >
-          stop tracking
+          Stop tracking
         </Button>
       )}
       {error && <p role="alert">{error}</p>}

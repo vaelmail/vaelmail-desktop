@@ -18,17 +18,13 @@ import {
   UsersIcon,
 } from "@phosphor-icons/react";
 import { download } from "@/lib/mail/client";
-import {
-  formatBytes,
-  type Attachment,
-  type MailAction,
-  type Message,
-  type Recipient,
-} from "@/lib/mail/types";
+import { type Attachment, type MailAction, type Message, type Recipient } from "@/lib/mail/types";
 import { useMail } from "@/features/mailbox/context";
 import { mailScope, threadOptions } from "@/lib/mail/queries";
 import { SenderIcon } from "./sender-icon";
+import { FileIcon } from "./file-icon";
 import { AuthenticityBadge } from "./authenticity";
+import { SecondSender } from "./alias-watch";
 import { MessageContent } from "./message-content";
 import { detectPgp } from "@/lib/encryption/pgp-mime";
 import { CodeCopy } from "./code-copy";
@@ -43,16 +39,17 @@ function stageAttachment(id: string, name: string) {
 
 function dragAttachment(id: string, name: string) {
   void bridge.files.dragAttachment(attachmentPath(id), name).catch(() => {
-    toast.error("the attachment could not be dragged. use download instead.");
+    toast.error("We could not drag this file. Use Download instead.");
   });
 }
+import { loadError, sizeText } from "./mail-text";
 const AttachmentPreview = dynamic(
   () => import("./attachment-preview").then((m) => m.AttachmentPreview),
-  { ssr: false, loading: () => <p role="status">opening attachment…</p> },
+  { ssr: false, loading: () => <p role="status">Opening the file…</p> },
 );
 const PgpMessage = dynamic(() => import("./pgp-message").then((m) => m.PgpMessage), {
   ssr: false,
-  loading: () => <p role="status">opening encrypted message…</p>,
+  loading: () => <p role="status">Opening the locked message…</p>,
 });
 export type ReaderCommands = {
   reply: () => void;
@@ -78,7 +75,9 @@ export function Reader({
   const { data, request, compose, refresh } = useMail(),
     [headers, setHeaders] = useState<Message | null>(null),
     [expanded, setExpanded] = useState<string[]>([]),
-    [preview, setPreview] = useState<Attachment | null>(null);
+    [preview, setPreview] = useState<Attachment | null>(null),
+    [blocking, setBlocking] = useState(""),
+    [blockBusy, setBlockBusy] = useState(false);
   const q = useQuery({
     ...threadOptions(mailScope(data.mailbox.id, data.mailbox.generation), id),
     enabled: active,
@@ -173,85 +172,70 @@ export function Reader({
   if (q.error)
     return (
       <section className="wm-reader">
-        <IconButton label="back to messages" onClick={back}>
+        <IconButton label="Back to the list" onClick={back}>
           <ArrowLeftIcon size={19} />
         </IconButton>
-        <Failure error={q.error} retry={() => void q.refetch()} />
+        <Failure error={loadError(q.error)} retry={() => void q.refetch()} />
       </section>
     );
   const c = q.data,
-    latest = c.messages.at(-1)!;
+    latest = c.messages.at(-1)!,
+    sender = [...c.messages].reverse().find((m) => m.direction === "incoming")?.from;
   const run = (type: MailAction["type"]) => void action(type, undefined, [id]);
   return (
-    <section className="wm-reader" aria-label="conversation">
+    <section className="wm-reader" aria-label="Open message">
       <div className="wm-reader-toolbar">
         <div className="wm-row">
-          <IconButton label="back to messages" onClick={back}>
+          <IconButton label="Back to the list" onClick={back}>
             <ArrowLeftIcon size={19} />
           </IconButton>
           <span className="wm-toolbar-divider" />
-          <IconButton label="archive conversation" onClick={() => run("archive")}>
+          <IconButton label="Archive" onClick={() => run("archive")}>
             <ArchiveIcon size={19} />
           </IconButton>
-          <IconButton label="trash conversation" onClick={() => run("trash")}>
+          <IconButton label="Move to trash" onClick={() => run("trash")}>
             <TrashIcon size={19} />
           </IconButton>
-          <IconButton label="snooze conversation" onClick={() => organize("snooze")}>
+          <IconButton label="Remind me later" onClick={() => organize("snooze")}>
             <ClockIcon size={19} />
           </IconButton>
         </div>
         <div className="wm-row">
           <IconButton
-            label={c.starred ? "unstar conversation" : "star conversation"}
+            label={c.starred ? "Remove star" : "Add star"}
             className={c.starred ? "starred" : ""}
             onClick={() => run(c.starred ? "unstar" : "star")}
           >
             <StarIcon size={19} weight={c.starred ? "fill" : "regular"} />
           </IconButton>
           <Dropdown
-            label="conversation actions"
+            label="More actions"
             items={[
-              { label: "mark unread", action: () => run("unread") },
-              { label: "move to folder", action: () => organize("move") },
-              { label: "add label", action: () => organize("label") },
+              { label: "Mark as unread", action: () => run("unread") },
+              { label: "Move to folder", action: () => organize("move") },
+              { label: "Add label", action: () => organize("label") },
               ...c.labelIds.map((labelId) => ({
                 label:
-                  "remove " +
-                  (data.resources.labels.find((l) => l.id === labelId)?.name || "label"),
+                  "Remove label " +
+                  (data.resources.labels.find((l) => l.id === labelId)?.name || ""),
                 action: () => void action("unlabel", labelId, [id]),
               })),
-              {
-                label: "unsnooze",
-                action: () => run("unsnooze"),
-                disabled: !c.snoozedUntil,
-              },
-              { label: "restore to inbox", action: () => run("restore") },
-              { label: "mark as spam", action: () => run("spam") },
-              {
-                label: "block sender with a rule",
-                action: () => {
-                  void request("rules", "POST", {
-                    name: "block " + latest.from.email,
-                    enabled: true,
-                    match: "all",
-                    conditions: [{ field: "from", value: latest.from.email }],
-                    actions: [{ type: "spam", value: "" }],
-                    order: data.resources.rules.length,
-                  })
-                    .then(() => {
-                      toast.success("sender blocked for future incoming mail");
-                      run("spam");
-                    })
-                    .catch((e) => toast.error(e.message));
-                },
-              },
-              { label: "print conversation", action: () => window.print() },
-              {
-                label: "delete permanently",
-                action: () => organize("delete"),
-                danger: true,
-                disabled: !c.messages.every((m) => ["trash", "spam"].includes(m.folder)),
-              },
+              ...(c.snoozedUntil
+                ? [{ label: "Bring back now", action: () => run("unsnooze") }]
+                : []),
+              ...(c.messages.every((m) => m.folder === "inbox")
+                ? []
+                : [{ label: "Move to inbox", action: () => run("restore") }]),
+              ...(c.messages.every((m) => m.folder === "spam")
+                ? []
+                : [{ label: "Mark as spam", action: () => run("spam") }]),
+              ...(sender
+                ? [{ label: "Block this sender", action: () => setBlocking(sender.email) }]
+                : []),
+              { label: "Print", action: () => window.print() },
+              ...(c.messages.every((m) => ["trash", "spam"].includes(m.folder))
+                ? [{ label: "Delete forever", action: () => organize("delete"), danger: true }]
+                : []),
             ]}
           >
             <DotsThreeIcon size={22} />
@@ -260,7 +244,7 @@ export function Reader({
       </div>
       <div className="wm-reader-scroll">
         <div className="wm-subject-heading">
-          <h1>{c.subject || "(no subject)"}</h1>
+          <h1>{c.subject || "(No subject)"}</h1>
           <div className="wm-reader-labels">
             {c.labelIds.map((id) => {
               const l = data.resources.labels.find((l) => l.id === id);
@@ -274,7 +258,7 @@ export function Reader({
             })}
             {c.snoozedUntil && (
               <span className="wm-label">
-                snoozed until {mailDate(c.snoozedUntil, "PPp", data.mailbox.timezone)}
+                Comes back {mailDate(c.snoozedUntil, "PPp", data.mailbox.timezone)}
               </span>
             )}
           </div>
@@ -299,7 +283,7 @@ export function Reader({
                   <span>{m.from.email}</span>
                   {!collapsed && (
                     <span className="wm-delivered">
-                      {m.direction === "outgoing" ? "sent to " : "received at "}
+                      {m.direction === "outgoing" ? "Sent to " : "Received at "}
                       {m.deliveredTo || m.to.map((r) => r.email).join(", ")}
                     </span>
                   )}
@@ -308,20 +292,20 @@ export function Reader({
                   {mailDate(m.createdAt, "MMM d, HH:mm", data.mailbox.timezone)}
                 </time>
                 <Dropdown
-                  label="message options"
+                  label="Message options"
                   items={[
-                    { label: "message details", action: () => setHeaders(m) },
-                    { label: "reply", action: () => reply(m, "reply") },
-                    { label: "reply all", action: () => reply(m, "all") },
-                    { label: "forward", action: () => reply(m, "forward") },
+                    { label: "Message details", action: () => setHeaders(m) },
+                    { label: "Reply", action: () => reply(m, "reply") },
+                    { label: "Reply all", action: () => reply(m, "all") },
+                    { label: "Forward", action: () => reply(m, "forward") },
                     {
-                      label: "download .eml",
+                      label: "Save as a file (.eml)",
                       action: () => {
                         download("/api/webmail/messages/" + m.id + "/source", "message.eml");
                       },
                     },
                     {
-                      label: "add sender to contacts",
+                      label: "Add sender to contacts",
                       action: () => {
                         void request("contacts", "POST", {
                           name: m.from.name || "",
@@ -330,7 +314,7 @@ export function Reader({
                           favorite: false,
                           order: data.resources.contacts.length,
                         })
-                          .then(() => toast.success("contact saved"))
+                          .then(() => toast.success("Contact saved"))
                           .catch((e) => toast.error(e.message));
                       },
                     },
@@ -349,22 +333,20 @@ export function Reader({
                     {m.relayAcceptance && (
                       <div role="status" className="wm-muted">
                         <p>
-                          Accepted by the mail relay. This does not confirm delivery to
-                          recipients&#39; inboxes.
+                          The mail server accepted it. This does not prove it reached the inbox.
                         </p>
                         {m.relayAcceptance.rejectedRecipients.length > 0 && (
-                          <p>
-                            Rejected recipients: {m.relayAcceptance.rejectedRecipients.join(", ")}
-                          </p>
+                          <p>Not accepted: {m.relayAcceptance.rejectedRecipients.join(", ")}</p>
                         )}
                         {m.relayAcceptance.recipientResultUnknown && (
-                          <p>Individual recipient acceptance results are unavailable.</p>
+                          <p>We can’t tell you about each address.</p>
                         )}
                       </div>
                     )}
                     {m.detectedCode && m.detectedCode.messageId === m.id && (
                       <CodeCopy code={m.detectedCode} />
                     )}
+                    <SecondSender to={m.deliveredTo} from={m.from.email} />
                     {detectPgp({
                       contentType: m.mime?.contentType,
                       text: m.text,
@@ -405,18 +387,17 @@ export function Reader({
                             onClick={() => setPreview(f)}
                             className="wm-file"
                             draggable
-                            title="click to preview, drag to save it somewhere"
+                            title="Click to look at it. Drag it somewhere to save it."
                             onPointerDown={() => stageAttachment(f.id, f.name)}
                             onDragStart={(event) => {
                               event.preventDefault();
                               dragAttachment(f.id, f.name);
                             }}
                           >
+                            <FileIcon type={f.type} name={f.name} />
                             <span>
                               <strong>{f.name}</strong>
-                              <small>
-                                {formatBytes(f.bytes)} · {f.type.split("/")[1]}
-                              </small>
+                              <small>{sizeText(f.bytes)}</small>
                             </span>
                             <DownloadSimpleIcon size={18} />
                           </button>
@@ -428,36 +409,74 @@ export function Reader({
             </article>
           );
         })}
-        <div className="wm-reply-actions">
-          <Button onClick={() => reply(latest, "reply")}>
-            <ArrowBendUpLeftIcon size={18} />
-            reply
+      </div>
+      <div className="wm-reply-actions">
+        <Button onClick={() => reply(latest, "reply")}>
+          <ArrowBendUpLeftIcon size={18} />
+          Reply
+        </Button>
+        <Button onClick={() => reply(latest, "all")}>
+          <UsersIcon size={18} />
+          Reply all
+        </Button>
+        <Button onClick={() => reply(latest, "forward")}>
+          <ArrowBendUpRightIcon size={18} />
+          Forward
+        </Button>
+      </div>
+      <Modal
+        open={!!blocking}
+        onClose={() => {
+          if (!blockBusy) setBlocking("");
+        }}
+        title={"Block " + blocking + "?"}
+        description="New mail from this address goes to Spam. This conversation moves there too. You can undo it in Settings, under Rules."
+      >
+        <div className="wm-modal-actions">
+          <Button disabled={blockBusy} onClick={() => setBlocking("")}>
+            Cancel
           </Button>
-          <Button onClick={() => reply(latest, "all")}>
-            <UsersIcon size={18} />
-            reply all
-          </Button>
-          <Button onClick={() => reply(latest, "forward")}>
-            <ArrowBendUpRightIcon size={18} />
-            forward
+          <Button
+            danger
+            busy={blockBusy}
+            onClick={() => {
+              setBlockBusy(true);
+              void request("rules", "POST", {
+                name: "Block " + blocking,
+                enabled: true,
+                match: "all",
+                conditions: [{ field: "from", value: blocking }],
+                actions: [{ type: "spam", value: "" }],
+                order: data.resources.rules.length,
+              })
+                .then(() => {
+                  toast.success(blocking + " is blocked.");
+                  setBlocking("");
+                  run("spam");
+                })
+                .catch((e) => toast.error(e.message))
+                .finally(() => setBlockBusy(false));
+            }}
+          >
+            Block this sender
           </Button>
         </div>
-      </div>
-      <Modal open={!!headers} onClose={() => setHeaders(null)} title="message details">
+      </Modal>
+      <Modal open={!!headers} onClose={() => setHeaders(null)} title="Message details">
         {headers && (
           <dl className="wm-details">
             {Object.entries({
-              from: headers.from.email,
-              to: headers.to.map((r) => r.email).join(", "),
-              cc: headers.cc.map((r) => r.email).join(", ") || "none",
-              "delivered to": headers.deliveredTo,
-              date: mailDate(headers.createdAt, "PPpp", data.mailbox.timezone),
-              subject: headers.subject,
-              "message id": headers.mime?.messageId || "not provided",
-              "content type": headers.mime?.contentType || "text/html; charset=utf-8",
-              authentication: headers.mime?.imported
-                ? "unverified imported email"
-                : "see authentication headers in the original message",
+              From: headers.from.email,
+              To: headers.to.map((r) => r.email).join(", "),
+              Cc: headers.cc.map((r) => r.email).join(", ") || "None",
+              "Delivered to": headers.deliveredTo,
+              Date: mailDate(headers.createdAt, "PPpp", data.mailbox.timezone),
+              Subject: headers.subject,
+              "Message ID": headers.mime?.messageId || "Not given",
+              "Content type": headers.mime?.contentType || "text/html; charset=utf-8",
+              "Sender check": headers.mime?.imported
+                ? "Imported mail, not checked"
+                : "Save the message as a file to see the checks",
             }).map(([k, v]) => (
               <div key={k}>
                 <dt>{k}</dt>
@@ -471,8 +490,8 @@ export function Reader({
         wide
         open={!!preview}
         onClose={() => setPreview(null)}
-        title={preview?.name || "attachment"}
-        description={preview ? formatBytes(preview.bytes) : undefined}
+        title={preview?.name || "Attachment"}
+        description={preview ? sizeText(preview.bytes) : undefined}
       >
         {preview && (
           <div className="wm-preview">
@@ -480,9 +499,9 @@ export function Reader({
             <a
               className="wm-button primary"
               href={"/api/webmail/attachments/" + preview.id}
-              download
+              download={preview.name}
             >
-              download <DownloadSimpleIcon size={17} />
+              Download <DownloadSimpleIcon size={17} />
             </a>
           </div>
         )}

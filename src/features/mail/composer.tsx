@@ -3,8 +3,9 @@ import { draftContentKey } from "@/lib/mail/draft-content";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { onlineManager, useQuery, useQueryClient } from "@tanstack/react-query";
 import {} from "@base-ui/react/autocomplete";
-import { useEditor, useEditorState, EditorContent } from "@tiptap/react";
+import { useEditor, useEditorState, EditorContent, Extension } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
+import { fileProblem, removedLines } from "./compose-text";
 import { Placeholder } from "@tiptap/extensions";
 import { toast } from "sonner";
 import { ClockIcon, PaperclipIcon, PaperPlaneTiltIcon, TrashIcon } from "@phosphor-icons/react";
@@ -20,7 +21,7 @@ import { type Attachment, type Draft, type Job, type SendPreparation } from "@/l
 import { useMail } from "@/features/mailbox/context";
 import { offline, queueSend } from "@/features/mailbox/outbox";
 import { useWorkspace } from "./workspace";
-import { Button, Confirm, Dropdown, Failure, IconButton } from "@/ui/controls";
+import { Button, Confirm, Dropdown, Failure, IconButton, Modal } from "@/ui/controls";
 import { openHref, useDesktop } from "@/shell/store";
 import { useWindowCloseGuard } from "@/shell/close-guard";
 import { registerDraftSaver, saveOpenDrafts } from "@/lib/workspace-navigation";
@@ -31,6 +32,7 @@ import { ComposeAttachments, FormattingToolbar, type PendingUpload } from "./com
 import { ComposerPgpToggle, usePgpCompose } from "./composer-pgp";
 import { attachmentBytes, encryptedDraftField } from "@/lib/encryption/api";
 import { htmlToPlainText } from "@/lib/encryption/pgp-mime";
+import { htmlToPlain, plainToHtml } from "@/lib/mail/plain-text";
 import {
   AttachmentReminderModal,
   ConflictModal,
@@ -40,6 +42,12 @@ import {
   ScheduleModal,
   UpgradeModal,
 } from "./composer-dialogs";
+const KeepModEnter = Extension.create({
+  name: "keepModEnter",
+  priority: 1000,
+  addKeyboardShortcuts: () => ({ "Mod-Enter": () => true }),
+});
+
 export default function ComposeWindow({ id }: { id: string }) {
   const { data } = useMail();
   const query = useQuery({
@@ -51,7 +59,7 @@ export default function ComposeWindow({ id }: { id: string }) {
   });
   if (query.error) {
     return (
-      <div className="wm v98-compose-state">
+      <div className="wm wm-compose-state">
         <Failure error={query.error} retry={() => void query.refetch()} />
         <Button onClick={() => useWorkspace.getState().closeDraft(id)}>close</Button>
       </div>
@@ -59,7 +67,7 @@ export default function ComposeWindow({ id }: { id: string }) {
   }
   if (!query.data) {
     return (
-      <div className="wm v98-compose-state">
+      <div className="wm wm-compose-state">
         <p role="status">Opening draft…</p>
       </div>
     );
@@ -71,6 +79,11 @@ function Composer({ initial }: { initial: Draft }) {
   const dispatch = useDesktop((state) => state.dispatch);
   const [baseline] = useState(initial);
   const { data, request, refresh } = useMail();
+  const closeDraft = useWorkspace((s) => s.closeDraft);
+  const [subjectPrompt, setSubjectPrompt] = useState(false);
+  const [filePrompt, setFilePrompt] = useState(false);
+  const subjectDecision = useRef<((value: boolean) => void) | null>(null);
+  const fileDecision = useRef<((value: boolean) => void) | null>(null);
   const [attachmentPrompt, setAttachmentPrompt] = useState(false);
   const [upgradePrompt, setUpgradePrompt] = useState(false);
   const attachmentDecision = useRef<((value: boolean) => void) | null>(null);
@@ -86,6 +99,9 @@ function Composer({ initial }: { initial: Draft }) {
     [error, setError] = useState<ApiError | Error | null>(null),
     [conflict, setConflict] = useState<Draft | null>(null),
     [local, setLocal] = useState<Draft | null>(null);
+  const [plainText, setPlainText] = useState(() =>
+    initial.plain ? htmlToPlain(initial.html) : "",
+  );
   const [cc, setCc] = useState(!!initial.cc.length),
     [bcc, setBcc] = useState(!!initial.bcc.length),
     [invalid, setInvalid] = useState({ to: false, cc: false, bcc: false });
@@ -119,6 +135,14 @@ function Composer({ initial }: { initial: Draft }) {
     alive = useRef(true),
     lastSaved = useRef(JSON.stringify(initial));
   useEffect(() => {
+    if (initial.to.length) return;
+    const timer = setTimeout(
+      () => document.getElementById("recipient-to-" + initial.id)?.focus(),
+      120,
+    );
+    return () => clearTimeout(timer);
+  }, [initial]);
+  useEffect(() => {
     useWorkspace.getState().nameDraft(initial.id, value.subject);
   }, [initial.id, value.subject]);
   const key = recoveryKey(data.mailbox.id, data.mailbox.generation, initial.id),
@@ -138,11 +162,12 @@ function Composer({ initial }: { initial: Draft }) {
     immediatelyRender: false,
     extensions: [
       ComposeTypography,
+      KeepModEnter,
       StarterKit.configure({
         link: { openOnClick: false, protocols: ["http", "https", "mailto"] },
       }),
       Placeholder.configure({
-        placeholder: "a thought, a note, a little hello…",
+        placeholder: "Write your message here",
       }),
     ],
     content: initial.editor || initial.html,
@@ -150,7 +175,7 @@ function Composer({ initial }: { initial: Draft }) {
       attributes: {
         role: "textbox",
         "aria-multiline": "true",
-        "aria-label": "message body",
+        "aria-label": "Message",
         class: "wm-editor",
       },
     },
@@ -209,7 +234,7 @@ function Composer({ initial }: { initial: Draft }) {
       { id, updatedAt, ...body } = snapshot;
     void updatedAt;
     if (JSON.stringify(snapshot) === lastSaved.current) return snapshot;
-    if (conflict) throw new Error("resolve the draft conflict first");
+    if (conflict) throw new Error("Choose which copy of this message to keep first.");
     setStatus("saving");
     pending.current = (async () => {
       if (localRecovery)
@@ -272,13 +297,33 @@ function Composer({ initial }: { initial: Draft }) {
     saveRef.current = save;
   });
   useEffect(() => registerDraftSaver(initial.id, () => saveRef.current()), [initial.id]);
+  const blank = (d: Draft) =>
+    !d.to.length &&
+    !d.cc.length &&
+    !d.bcc.length &&
+    !d.subject.trim() &&
+    !d.quote &&
+    !d.attachmentIds.length &&
+    !htmlToPlain(d.html).trim();
+  const dropIfBlank = async () => {
+    if (!blank(baseline) || !blank(current.current)) return false;
+    if (pending.current) await pending.current.catch(() => {});
+    await request("drafts/" + initial.id, "DELETE");
+    await recovery.drafts.delete(key).catch(() => {});
+    return true;
+  };
+  const dropRef = useRef<() => Promise<boolean>>(async () => false);
+  useEffect(() => {
+    dropRef.current = dropIfBlank;
+  });
   useWindowCloseGuard(async () => {
-    if (sending || preparing) throw new Error("Wait for the current send preparation to finish.");
-    if (uploads.length) throw new Error("Finish or cancel your attachment uploads before closing.");
+    if (sending || preparing) throw new Error("Your message is being sent. Wait a moment.");
+    if (uploads.some((upload) => upload.state === "uploading"))
+      throw new Error("Wait for your files to finish adding, or cancel them.");
     if (Object.values(invalid).some(Boolean)) {
-      throw new Error("Finish or clear your recipient addresses before closing.");
+      throw new Error("Finish or clear the address that is not complete.");
     }
-    await saveRef.current();
+    if (!(await dropRef.current().catch(() => false))) await saveRef.current();
   });
   useEffect(
     () => () => {
@@ -309,15 +354,19 @@ function Composer({ initial }: { initial: Draft }) {
     return () => window.removeEventListener("beforeunload", before);
   }, [key, data.mailbox.id, data.mailbox.generation, localRecovery]);
   useEffect(() => {
-    if (pgp.on || !pgpStored.current || false) return;
+    if (pgp.on || !pgpStored.current) return;
     lastSaved.current = "";
     setStatus("unsaved");
-  }, [pgp.on, data.mode]);
+  }, [pgp.on]);
+  const uploading = uploads.some((upload) => upload.state === "uploading");
+  const failed = uploads.filter((upload) => upload.state === "failed");
   const openBilling = () => {
     void saveOpenDrafts()
       .then(() => openHref("/dashboard/billing"))
       .catch((error) =>
-        toast.error(error instanceof Error ? error.message : "save your draft before continuing"),
+        toast.error(
+          error instanceof Error ? error.message : "Save your draft before you continue.",
+        ),
       );
   };
   const encryptDraft = async (saved: Draft): Promise<Draft> => {
@@ -334,7 +383,9 @@ function Composer({ initial }: { initial: Draft }) {
       }),
     );
     const html = saved.plain ? null : saved.html + (saved.quote || "");
-    const text = html ? htmlToPlainText(html) : editor?.getText() || htmlToPlainText(saved.html);
+    const text = html
+      ? htmlToPlainText(html)
+      : editor?.getText({ blockSeparator: "\n" }) || htmlToPlainText(saved.html);
     const mime = await buildEncryptedMime({
       recipients: [...saved.to, ...saved.cc, ...saved.bcc].map((r) => r.email),
       subject: saved.subject,
@@ -373,38 +424,49 @@ function Composer({ initial }: { initial: Draft }) {
   };
   const send = async (dueAt?: string) => {
     if (sending) return;
-    if (uploads.length) {
-      toast.error("finish or cancel your attachment uploads first");
+    if (uploading) {
+      toast.error("Wait for your files to finish adding, or cancel them.");
       return;
     }
     if (Object.values(invalid).some(Boolean)) {
-      toast.error("finish entering your recipients");
+      toast.error("One address is not complete. Fix or remove it.");
       return;
     }
     if (!current.current.to.length && !current.current.cc.length && !current.current.bcc.length) {
-      toast.error("add at least one recipient");
+      toast.error("Add at least one address under To.");
       return;
     }
     if (!data.capabilities.send) {
       setUpgradePrompt(true);
-      toast.error("sending requires plus. your draft stays open.", {
-        action: {
-          label: "get plus (€5/mo)",
-          onClick: openBilling,
-        },
-        duration: 10000,
-      });
       return;
     }
     if (pgp.on && pgp.missing.length) {
       toast.error(
-        "no OpenPGP key for " +
+        "There is no OpenPGP key for " +
           pgp.missing.join(", ") +
-          ". turn off encryption or remove these recipients.",
+          ". Turn off encryption or remove them.",
       );
       return;
     }
     if (pgp.on && current.current.trackOpens) update({ trackOpens: false });
+    if (failed.length) {
+      const proceed = await new Promise<boolean>((resolve) => {
+        fileDecision.current = resolve;
+        setFilePrompt(true);
+      });
+      if (!proceed) return;
+      setUploads((s) => s.filter((u) => u.state !== "failed"));
+    }
+    if (!current.current.subject.trim()) {
+      const proceed = await new Promise<boolean>((resolve) => {
+        subjectDecision.current = resolve;
+        setSubjectPrompt(true);
+      });
+      if (!proceed) {
+        document.getElementById("subject-" + initial.id)?.focus();
+        return;
+      }
+    }
     if (!dueAt && !pgp.on && !onlineManager.isOnline()) {
       await queueOffline();
       return;
@@ -428,7 +490,7 @@ function Composer({ initial }: { initial: Draft }) {
         });
         if (!proceed) return;
         if (draftContentKey(saved) !== draftContentKey(current.current))
-          throw new Error("your message changed; review it and send again");
+          throw new Error("Your message changed. Check it and send again.");
       }
       let preparation: SendPreparation | undefined;
       let originalApprovals: {
@@ -460,7 +522,7 @@ function Composer({ initial }: { initial: Draft }) {
             return;
           }
           if (draftContentKey(saved) !== draftContentKey(current.current))
-            throw new Error("your message changed; review it and send again");
+            throw new Error("Your message changed. Check it and send again.");
           const remove = unresolved.filter((f) => decisions[f.id] === "remove").map((f) => f.id);
           if (remove.length) {
             update({
@@ -478,7 +540,7 @@ function Composer({ initial }: { initial: Draft }) {
         }
       }
       if (draftContentKey(saved) !== draftContentKey(current.current))
-        throw new Error("your message changed; review it and send again");
+        throw new Error("Your message changed. Check it and send again.");
       if (pgp.on) {
         saved = await encryptDraft(saved);
         {
@@ -497,27 +559,50 @@ function Composer({ initial }: { initial: Draft }) {
         ...(preparation ? { preparationId: preparation.id, originalApprovals } : {}),
         ...(dueAt ? { dueAt } : {}),
       });
-      await recovery.drafts.delete(key);
-      useWorkspace.getState().closeDraft(initial.id);
+      await recovery.drafts.delete(key).catch(() => {});
+      closeDraft(initial.id);
       const wait = Math.max(0, Date.parse(job.dueAt) - Date.now());
-      toast.success(dueAt ? "message scheduled" : "message queued", {
-        duration: dueAt ? 5000 : Math.max(5000, wait),
-        ...(!dueAt && wait
-          ? {
-              action: {
-                label: "undo send",
-                onClick: () => {
-                  void request<Draft>("jobs/" + job.id + "/cancel", "POST", {})
-                    .then((d) => {
-                      useWorkspace.getState().openDraft(d.id);
-                      return refresh();
-                    })
-                    .catch((e) => toast.error(e.message));
-                },
-              },
-            }
-          : {}),
-      });
+      const removed = removedLines(preparation?.files || []).join(" ");
+      const to = [...saved.to, ...saved.cc, ...saved.bcc];
+      const sent =
+        to.length === 1
+          ? "On its way to " + to[0]!.email + "."
+          : "On its way to " + to.length + " people.";
+      let undone = false;
+      const show = (seconds: number) =>
+        toast.success(
+          dueAt ? "Message scheduled" : seconds > 0 ? "Sending in " + seconds + " s" : sent,
+          {
+            id: "send-" + job.id,
+            description: removed || undefined,
+            duration: seconds > 0 && !dueAt ? Infinity : removed ? 8000 : 5000,
+            action:
+              seconds > 0 && !dueAt
+                ? {
+                    label: "Undo",
+                    onClick: () => {
+                      undone = true;
+                      clearInterval(countdown);
+                      void request<Draft>("jobs/" + job.id + "/cancel", "POST", {})
+                        .then((d) => {
+                          useWorkspace.getState().openDraft(d.id);
+                          return refresh();
+                        })
+                        .catch((e) => toast.error(e.message));
+                    },
+                  }
+                : undefined,
+          },
+        );
+      const until = Date.now() + wait;
+      const countdown = setInterval(() => {
+        const left = Math.ceil((until - Date.now()) / 1000);
+        if (left <= 0) clearInterval(countdown);
+        if (!undone) show(Math.max(0, left));
+      }, 1000);
+      if (dueAt || !wait) clearInterval(countdown);
+      show(Math.ceil(wait / 1000));
+      void refresh().catch(() => {});
     } catch (e) {
       if (offline(e) && !dueAt && !pgp.on) await queueOffline();
       else toast.error((e as Error).message);
@@ -543,6 +628,14 @@ function Composer({ initial }: { initial: Draft }) {
   });
   const upload = (file: File, retryId?: string) => {
     const id = retryId || crypto.randomUUID();
+    const problem = fileProblem(file.size);
+    if (problem) {
+      setUploads((s) => [
+        ...s.filter((u) => u.id !== id),
+        { id, name: file.name, progress: 0, state: "failed", file, reason: problem },
+      ]);
+      return;
+    }
     const xhr = startUpload(file, initial.id, data.mailbox.generation, {
       progress: (progress) =>
         setUploads((s) => s.map((u) => (u.id === id ? { ...u, progress } : u))),
@@ -553,8 +646,13 @@ function Composer({ initial }: { initial: Draft }) {
         void files.refetch();
       },
       fail: (message) => {
-        setUploads((s) => s.map((u) => (u.id === id ? { ...u, state: "failed" } : u)));
-        toast.error(message);
+        const reason =
+          message === "connection lost"
+            ? "The connection dropped. Try again."
+            : message === "upload failed"
+              ? "The file could not be added. Try again."
+              : message;
+        setUploads((s) => s.map((u) => (u.id === id ? { ...u, state: "failed", reason } : u)));
       },
       cancel: () => setUploads((s) => s.filter((u) => u.id !== id)),
     });
@@ -563,10 +661,26 @@ function Composer({ initial }: { initial: Draft }) {
       { id, name: file.name, progress: 0, state: "uploading", file, xhr },
     ]);
   };
+  const toggleCopies = (field: "cc" | "bcc", shown: boolean, show: (value: boolean) => void) => {
+    const input = document.getElementById(
+      "recipient-" + field + "-" + initial.id,
+    ) as HTMLInputElement | null;
+    if (shown && (current.current[field].length || input?.value.trim())) {
+      input?.focus();
+      return;
+    }
+    show(!shown);
+    if (!shown)
+      setTimeout(
+        () => document.getElementById("recipient-" + field + "-" + initial.id)?.focus(),
+        0,
+      );
+  };
   const applyLocal = (d: Draft) => {
     version.current = initial.revision;
     update({ ...d, revision: version.current });
     editor?.commands.setContent(d.editor || d.html);
+    if (d.plain) setPlainText(htmlToPlain(d.html));
     setLocal(null);
   };
   const content = (
@@ -592,8 +706,12 @@ function Composer({ initial }: { initial: Draft }) {
                 value={value.identityId}
                 onChange={(identityId) => update({ identityId })}
               />
-              <Button onClick={() => setCc(!cc)}>cc</Button>
-              <Button onClick={() => setBcc(!bcc)}>bcc</Button>
+              <Button aria-expanded={cc} onClick={() => toggleCopies("cc", cc, setCc)}>
+                Cc
+              </Button>
+              <Button aria-expanded={bcc} onClick={() => toggleCopies("bcc", bcc, setBcc)}>
+                Bcc
+              </Button>
             </div>
             <RecipientField
               name={"to-" + initial.id}
@@ -621,9 +739,10 @@ function Composer({ initial }: { initial: Draft }) {
               />
             )}
             <label className="wm-compose-subject">
-              <span>subject</span>
+              <span>Subject</span>
               <input
-                aria-label="subject"
+                id={"subject-" + initial.id}
+                aria-label="Subject"
                 value={value.subject}
                 onChange={(e) => update({ subject: e.target.value })}
               />
@@ -631,19 +750,12 @@ function Composer({ initial }: { initial: Draft }) {
             {value.plain ? (
               <textarea
                 className="wm-plain-editor"
-                aria-label="plain text message"
-                placeholder="a thought, a note, a little hello…"
-                value={editor?.getText() || ""}
+                aria-label="Message, plain text"
+                placeholder="Write your message here"
+                value={plainText}
                 onChange={(e) => {
-                  const html = e.target.value
-                    .split("\n")
-                    .map(
-                      (p) =>
-                        "<p>" +
-                        p.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") +
-                        "</p>",
-                    )
-                    .join("");
+                  const html = plainToHtml(e.target.value);
+                  setPlainText(e.target.value);
                   editor?.commands.setContent(html);
                   update({ html, editor: editor?.getJSON() || null });
                 }}
@@ -653,9 +765,9 @@ function Composer({ initial }: { initial: Draft }) {
             )}
             {value.quote && (
               <details className="wm-quote">
-                <summary>quoted message included</summary>
-                <p className="wm-muted">the original message is included below your reply.</p>
-                <Button onClick={() => update({ quote: "" })}>remove quote</Button>
+                <summary>Earlier message included</summary>
+                <p className="wm-muted">The message you are answering goes below your reply.</p>
+                <Button onClick={() => update({ quote: "" })}>Remove it</Button>
               </details>
             )}
             <ComposeAttachments
@@ -689,7 +801,7 @@ function Composer({ initial }: { initial: Draft }) {
           {error && (
             <div className="wm-compose-error" role="alert">
               {error.message}
-              <Button onClick={() => void save().catch(() => {})}>retry save</Button>
+              <Button onClick={() => void save().catch(() => {})}>Try saving again</Button>
             </div>
           )}
           <FormattingToolbar
@@ -697,20 +809,26 @@ function Composer({ initial }: { initial: Draft }) {
             formatting={formatting}
             plain={!!value.plain}
             status={status}
-            onLink={() => setLink(true)}
+            onLink={() => {
+              setLinkUrl(editor?.getAttributes("link").href || "");
+              setLink(true);
+            }}
           />
           <div className="wm-compose-plugins">
-            {data.mailbox.settings.stripMetadata && (
-              <span>
-                {preparing ? "cleaning attachment metadata…" : "attachment metadata protection on"}
-              </span>
-            )}
+            {data.mailbox.settings.stripMetadata &&
+              !!(value.attachmentIds.length || uploads.length) && (
+                <span role="status">
+                  {preparing
+                    ? "Removing hidden details…"
+                    : "Hidden details are removed from photos and files when you send."}
+                </span>
+              )}
             {
               <label
                 title={
                   value.plain
-                    ? "switch to formatted mail to track opens"
-                    : "one pixel per message; proxies may trigger Seen"
+                    ? "Switch to formatted text to track opens"
+                    : "Adds a tiny picture that reports when it is loaded. Some mail apps load it on their own."
                 }
               >
                 <input
@@ -719,32 +837,46 @@ function Composer({ initial }: { initial: Draft }) {
                   disabled={value.plain || sending || pgp.on}
                   onChange={(e) => update({ trackOpens: e.target.checked })}
                 />
-                track opens{value.plain ? " · requires formatted mail" : ""}
+                Track opens{value.plain ? " (formatted text only)" : ""}
               </label>
             }
             <ComposerPgpToggle pgp={pgp} disabled={sending} />
           </div>
+          {!data.capabilities.send && (
+            <p className="wm-compose-note">
+              You can save this message. Sending needs Plus (€5 a month).
+            </p>
+          )}
           <div className="wm-compose-footer">
             <div className="wm-row">
               <Button
                 primary
                 busy={sending}
-                disabled={uploads.length > 0 || !!conflict || !!local}
+                disabled={uploading || !!conflict || !!local}
                 onClick={() => void send()}
               >
                 <PaperPlaneTiltIcon size={17} />
-                send
+                Send
               </Button>
-              <IconButton
-                label="schedule send"
-                disabled={sending || uploads.length > 0}
+              <Button
+                className="wm-compose-tool"
+                aria-label="Send later"
+                title="Send later"
+                disabled={sending || uploading}
                 onClick={() => setSchedule(true)}
               >
-                <ClockIcon size={19} />
-              </IconButton>
-              <IconButton label="attach files" onClick={() => fileInput.current?.click()}>
-                <PaperclipIcon size={19} />
-              </IconButton>
+                <ClockIcon size={18} />
+                <span>Send later</span>
+              </Button>
+              <Button
+                className="wm-compose-tool"
+                aria-label="Attach files"
+                title="Attach files, up to 10 MB each"
+                onClick={() => fileInput.current?.click()}
+              >
+                <PaperclipIcon size={18} />
+                <span>Attach</span>
+              </Button>
               <input
                 type="file"
                 multiple
@@ -756,47 +888,54 @@ function Composer({ initial }: { initial: Draft }) {
                 }}
               />
               <Dropdown
-                label="compose options"
+                label="More message options"
+                className="wm-compose-more"
                 items={[
                   {
-                    label: value.plain ? "use rich text" : "use plain text",
+                    label: value.plain ? "Use formatted text" : "Use plain text",
                     action: () => {
                       if (!value.plain && editor) {
-                        const html = editor
-                          .getText()
-                          .split("\n")
-                          .map(
-                            (p) =>
-                              "<p>" +
-                              p.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") +
-                              "</p>",
-                          )
-                          .join("");
+                        const text = editor.getText({ blockSeparator: "\n" });
+                        const html = plainToHtml(text);
+                        setPlainText(text);
                         editor.commands.setContent(html);
                         update({ plain: true, html, editor: editor.getJSON() });
                       } else update({ plain: false });
                     },
                   },
                   {
-                    label: "insert signature",
+                    label: "Add my signature",
                     action: () => {
                       const signature = data.resources.identities.find(
                         (i) => i.id === value.identityId,
                       )?.signature;
-                      if (signature) editor?.chain().focus().insertContent(signature).run();
-                      else toast.info("add a signature in compose settings");
+                      if (signature && value.plain) {
+                        const text =
+                          (plainText ? plainText + "\n" : "") + htmlToPlainText(signature);
+                        const html = plainToHtml(text);
+                        setPlainText(text);
+                        editor?.commands.setContent(html);
+                        update({ html, editor: editor?.getJSON() || null });
+                      } else if (signature) editor?.chain().focus().insertContent(signature).run();
+                      else toast.info("You have no signature yet. Add one in Settings.");
                     },
                   },
                 ]}
               >
-                <span>···</span>
+                <span>More</span>
               </Dropdown>
             </div>
             <Confirm
-              title="discard this draft?"
-              description="your draft and its unused attachments will be removed."
+              title={
+                value.subject.trim()
+                  ? "Discard “" + value.subject.trim().slice(0, 60) + "”?"
+                  : "Discard this draft?"
+              }
+              description="The draft and its files are removed. You can’t get them back."
+              confirm="Discard draft"
+              danger
               trigger={(open) => (
-                <IconButton label="discard draft" onClick={open}>
+                <IconButton label="Discard draft" onClick={open}>
                   <TrashIcon size={18} />
                 </IconButton>
               )}
@@ -805,7 +944,8 @@ function Composer({ initial }: { initial: Draft }) {
                   if (pending.current) await pending.current;
                   await request("drafts/" + initial.id, "DELETE");
                   await recovery.drafts.delete(key);
-                  useWorkspace.getState().closeDraft(initial.id);
+                  closeDraft(initial.id);
+                  void refresh().catch(() => {});
                 } catch (e) {
                   toast.error((e as Error).message);
                   throw e;
@@ -819,11 +959,77 @@ function Composer({ initial }: { initial: Draft }) {
   );
   return (
     <>
-      <div className="wm-compose v98-compose-body" data-draft-id={initial.id}>
+      <div className="wm-compose wm-compose-body" data-draft-id={initial.id}>
         {content}
       </div>
+      <Modal
+        open={subjectPrompt}
+        onClose={() => {
+          setSubjectPrompt(false);
+          subjectDecision.current?.(false);
+        }}
+        title="Send without a subject?"
+      >
+        <div className="wm-modal-actions">
+          <Button
+            onClick={() => {
+              setSubjectPrompt(false);
+              subjectDecision.current?.(false);
+            }}
+          >
+            Add a subject
+          </Button>
+          <Button
+            primary
+            onClick={() => {
+              setSubjectPrompt(false);
+              subjectDecision.current?.(true);
+            }}
+          >
+            Send without subject
+          </Button>
+        </div>
+      </Modal>
+      <Modal
+        open={filePrompt}
+        onClose={() => {
+          setFilePrompt(false);
+          fileDecision.current?.(false);
+        }}
+        title={
+          failed.length === 1
+            ? "Send without " + failed[0]!.name + "?"
+            : "Send without " + failed.length + " files?"
+        }
+        description="These files were not added to your message."
+      >
+        <div className="wm-modal-actions">
+          <Button
+            onClick={() => {
+              setFilePrompt(false);
+              fileDecision.current?.(false);
+            }}
+          >
+            Go back
+          </Button>
+          <Button
+            primary
+            onClick={() => {
+              setFilePrompt(false);
+              fileDecision.current?.(true);
+            }}
+          >
+            Send without
+          </Button>
+        </div>
+      </Modal>
       <AttachmentReminderModal
         open={attachmentPrompt}
+        onAdd={() => {
+          setAttachmentPrompt(false);
+          attachmentDecision.current?.(false);
+          fileInput.current?.click();
+        }}
         onReturn={() => {
           setAttachmentPrompt(false);
           attachmentDecision.current?.(false);
@@ -865,8 +1071,26 @@ function Composer({ initial }: { initial: Draft }) {
         onClose={() => setLink(false)}
         url={linkUrl}
         setUrl={setLinkUrl}
-        onSubmit={() => {
-          editor?.chain().focus().extendMarkRange("link").setLink({ href: linkUrl }).run();
+        onRemove={
+          editor?.isActive("link")
+            ? () => {
+                editor.chain().focus().extendMarkRange("link").unsetLink().run();
+                setLink(false);
+              }
+            : undefined
+        }
+        onSubmit={(href) => {
+          if (editor?.state.selection.empty && !editor.isActive("link"))
+            editor
+              .chain()
+              .focus()
+              .insertContent({
+                type: "text",
+                text: linkUrl.trim(),
+                marks: [{ type: "link", attrs: { href } }],
+              })
+              .run();
+          else editor?.chain().focus().extendMarkRange("link").setLink({ href }).run();
           setLink(false);
         }}
       />
@@ -887,6 +1111,7 @@ function Composer({ initial }: { initial: Draft }) {
           lastSaved.current = JSON.stringify(conflict);
           setValue(conflict);
           editor?.commands.setContent(conflict.editor || conflict.html);
+          if (conflict.plain) setPlainText(htmlToPlain(conflict.html));
           setConflict(null);
           setError(null);
           setStatus("saved");

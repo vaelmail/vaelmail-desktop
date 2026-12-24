@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { LockSimpleIcon } from "@phosphor-icons/react";
-import { encryptionStatus } from "@/lib/encryption/api";
-
-export const encryptionQueryKey = ["mailbox-encryption"] as const;
+import { encryptionStatus, encryptionQueryKey } from "@/lib/encryption/api";
 
 type PgpCompose = {
   available: boolean;
@@ -81,19 +79,19 @@ export function ComposerPgpToggle({ pgp, disabled }: { pgp: PgpCompose; disabled
           onChange={(e) => pgp.setOn(e.target.checked)}
         />
         <LockSimpleIcon size={14} aria-hidden />
-        encrypt (OpenPGP)
+        Encrypt (OpenPGP)
       </label>
       <span role="status" className="wm-compose-pgp-status">
         {pgp.checking
-          ? "checking recipient keys…"
+          ? "Looking for their keys…"
           : pgp.missing.length
-            ? "no OpenPGP key for " + pgp.missing.join(", ")
+            ? "No OpenPGP key for " + pgp.missing.join(", ")
             : ""}
       </span>
       {pgp.on && (
         <span className="wm-compose-pgp-hint">
-          the message and attachments are encrypted end-to-end in your browser. the subject is not
-          encrypted by OpenPGP. drafts are saved to vael while you write.
+          The message and files are locked on this device before sending. The subject and addresses
+          are not locked. Drafts are saved unlocked while you type.
         </span>
       )}
     </div>

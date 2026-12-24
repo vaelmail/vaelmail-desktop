@@ -66,6 +66,8 @@ export type CheckupItem = {
   action?: { label: string; href: string } | null;
 };
 
+export const encryptionQueryKey = ["mailbox-encryption"] as const;
+
 const base = "/api/account/encryption";
 
 export async function encryptionStatus(signal?: AbortSignal): Promise<EncryptionStatus | null> {

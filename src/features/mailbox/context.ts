@@ -2,7 +2,7 @@ import { createContext, useContext } from "react";
 import type { Bootstrap, Draft, Settings } from "@/lib/mail/types";
 import type { SaveSnapshot } from "@/lib/mail/settings-writer";
 
-export type MailContextValue = {
+export type MailState = {
   data: Bootstrap;
   refreshing: boolean;
   lastSync: number | null;
@@ -14,14 +14,14 @@ export type MailContextValue = {
   retrySettings: () => Promise<void>;
 };
 
-export const MailContext = createContext<MailContextValue | null>(null);
+export const MailContext = createContext<MailState | null>(null);
 
-export function useMail(): MailContextValue {
+export function useMail(): MailState {
   const value = useContext(MailContext);
   if (!value) throw new Error("missing mailbox");
   return value;
 }
 
-export function useOptionalMail(): MailContextValue | null {
+export function useOptionalMail(): MailState | null {
   return useContext(MailContext);
 }

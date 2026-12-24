@@ -12,9 +12,11 @@ describe("bridge errors", () => {
   });
 
   it("describes each failure for the user", () => {
-    expect(new BridgeError({ kind: "offline" }).message).toMatch(/offline/i);
+    expect(new BridgeError({ kind: "offline" }).message).toMatch(/internet/i);
     expect(new BridgeError({ kind: "sessionEnded" }).message).toMatch(/sign in/i);
-    expect(new BridgeError({ kind: "challenge", retryAfter: 5 }).message).toMatch(/verifying/i);
+    expect(new BridgeError({ kind: "challenge", retryAfter: 5 }).message).toMatch(
+      /checking the traffic/i,
+    );
     expect(new BridgeError({ kind: "invalid", message: "nope" }).message).toBe("nope");
   });
 

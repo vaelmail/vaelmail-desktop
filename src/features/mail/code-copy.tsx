@@ -21,19 +21,20 @@ export function CodeCopy({
     try {
       await navigator.clipboard.writeText(code.value);
       setCopied(true);
-      toast.success("code copied");
+      toast.success("Code copied");
     } catch {
-      toast.error("could not copy code. select it in the message and copy manually.");
+      toast.error("We could not copy the code. Select it in the message and copy it.");
     }
   };
   const button = (
     <IconButton
-      label={copied ? "code copied" : "copy verification code " + code.value}
+      label={copied ? "Code copied" : "Copy verification code " + code.value}
       onClick={() => void copy()}
       onBlur={() => setCopied(false)}
       className="wm-copy-code"
     >
-      {copied ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
+      {compact && <span>{code.value}</span>}
+      {copied ? <CheckIcon size={15} /> : <CopyIcon size={15} />}
     </IconButton>
   );
   return compact ? (
@@ -41,7 +42,7 @@ export function CodeCopy({
   ) : (
     <div className="wm-code-block" data-source-message={code.messageId}>
       <div>
-        <span>verification code</span>
+        <span>Verification code</span>
         <strong>{code.value}</strong>
       </div>
       {button}

@@ -36,8 +36,7 @@ export function Passkeys() {
         setLoaded(true);
       })
       .catch(() => {
-        if (!abort.signal.aborted)
-          setError("could not load passkeys. reload before making changes.");
+        if (!abort.signal.aborted) setError("We could not load your passkeys.");
       });
     return () => abort.abort();
   }, []);
@@ -87,8 +86,9 @@ export function Passkeys() {
   return (
     <>
       <AccountSection
-        title="passkeys"
-        description="a second factor with your device or security key. your account number is still required."
+        title="Passkeys"
+        id="setting-passkeys"
+        description="A second lock with your fingerprint, face or a security key. You still need your account number."
       >
         <div className="da-setting-row">
           <div>
@@ -110,7 +110,7 @@ export function Passkeys() {
           <div className="da-setting-row" key={key.id}>
             <div>
               <h3>{key.label}</h3>
-              <p>created {dateLabel(key.created_at)}</p>
+              <p>Added {dateLabel(key.created_at)}</p>
             </div>
             <Button
               onClick={() => {
@@ -118,7 +118,7 @@ export function Passkeys() {
                 setError("");
               }}
             >
-              remove
+              Remove
             </Button>
           </div>
         ))}
@@ -127,9 +127,9 @@ export function Passkeys() {
             no passkeys registered yet.
           </p>
         )}
-        {!loaded && (
+        {!loaded && !error && (
           <p role="status" className="da-muted">
-            loading passkeys…
+            Loading your passkeys...
           </p>
         )}
         <InlineError message={!target ? error : ""} />

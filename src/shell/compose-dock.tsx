@@ -91,7 +91,7 @@ function ComposePanel({ window, children }: { window: DesktopWindow; children: R
             {error}
           </p>
         )}
-        <div className="vx-compose-body v98-window-content" hidden={collapsed}>
+        <div className="vx-compose-body" hidden={collapsed}>
           <Suspense fallback={<div className="vx-loading">Opening draft…</div>}>
             {children}
           </Suspense>

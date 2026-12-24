@@ -1,21 +1,34 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
 import type { AppId } from "@/lib/desktop/registry";
 
-const load = (loader: () => Promise<{ default: ComponentType }>) => lazy(loader);
+type Loader = () => Promise<{ default: ComponentType }>;
 
-export const appComponents: Record<AppId, LazyExoticComponent<ComponentType>> = {
-  mail: load(() => import("./mail")),
-  compose: load(() => import("./compose")),
-  contacts: load(() => import("./contacts")),
-  aliases: load(() => import("./aliases")),
-  services: load(() => import("./services")),
-  settings: load(() => import("./settings")),
-  account: load(() => import("./account")),
-  domains: load(() => import("./domains")),
-  security: load(() => import("./security")),
-  billing: load(() => import("./billing")),
-  data: load(() => import("./data")),
-  appearance: load(() => import("./appearance")),
-  "desktop-settings": load(() => import("./desktop-settings")),
-  about: load(() => import("./about")),
+const account: Loader = () => import("./account");
+
+const loaders: Record<AppId, Loader> = {
+  mail: () => import("./mail"),
+  compose: () => import("./compose"),
+  contacts: () => import("./contacts"),
+  aliases: () => import("./aliases"),
+  services: () => import("./services"),
+  settings: () => import("./settings"),
+  account,
+  domains: account,
+  security: account,
+  billing: account,
+  data: account,
+  about: () => import("./about"),
 };
+
+export const appComponents = Object.fromEntries(
+  Object.entries(loaders).map(([id, loader]) => [id, lazy(loader)]),
+) as Record<AppId, LazyExoticComponent<ComponentType>>;
+
+export function warmApps(): void {
+  const next = [loaders.compose, loaders.settings, loaders.contacts, loaders.aliases, account];
+  const step = () => {
+    const loader = next.shift();
+    if (loader) void loader().then(() => window.setTimeout(step, 120));
+  };
+  window.setTimeout(step, 1500);
+}

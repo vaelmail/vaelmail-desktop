@@ -15,16 +15,16 @@ export function ComposeFrom({
   const known = identities.some((i) => i.id === value);
   return (
     <>
-      <label htmlFor={id}>from</label>
+      <label htmlFor={id}>From</label>
       <VaelSelect id={id} value={value} onChange={(e) => onChange(e.target.value)}>
         {!known && value && (
           <option value={value} disabled>
-            address no longer available
+            Address no longer available
           </option>
         )}
         {identities.map((i) => (
           <option key={i.id} value={i.id}>
-            {(i.name ? i.name + " · " : "") + i.email}
+            {i.name ? i.email + " (" + i.name + ")" : i.email}
           </option>
         ))}
       </VaelSelect>

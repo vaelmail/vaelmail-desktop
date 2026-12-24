@@ -198,7 +198,7 @@ export function MessageContent({
       <div
         className="wm-message-format"
         role="group"
-        aria-label={`display options for message ${index + 1}`}
+        aria-label={`How to show message ${index + 1}`}
       >
         <button
           type="button"
@@ -206,10 +206,10 @@ export function MessageContent({
           disabled={!hasHtml}
           onClick={() => setPlain(false)}
         >
-          formatted
+          Formatted
         </button>
         <button type="button" aria-pressed={plain} onClick={() => setPlain(true)}>
-          plain text
+          Plain text
         </button>
       </div>
       {!plain && resources.length > 0 && (
@@ -219,32 +219,32 @@ export function MessageContent({
               {status === "blocked"
                 ? `${resources.length} ${resources.length === 1 ? "image" : "images"} blocked`
                 : status === "loading"
-                  ? "loading message images…"
+                  ? "Loading images…"
                   : status === "failed"
-                    ? "some images could not be loaded"
-                    : "images allowed for this message"}
+                    ? "Some images could not be loaded"
+                    : "Images shown for this message"}
             </span>
             <small>
               {status === "blocked"
                 ? resources.some((r) => r.kind === "remote")
-                  ? "remote images may reveal that you opened this message."
-                  : "these images are included in the message and load without contacting the sender."
+                  ? "Loading them can tell the sender you opened this."
+                  : "These came inside the message. Showing them tells the sender nothing."
                 : status === "failed"
                   ? error
-                  : "permission ends when you leave this conversation."}
+                  : "They are blocked again when you leave."}
             </small>
           </div>
           <div className="wm-message-privacy-actions">
             {mailbox.settings.images === "block" ? (
               <MailLink className="wm-button" href="/webmail/settings/privacy">
-                image preferences
+                Image settings
               </MailLink>
             ) : status === "blocked" ? (
-              <Button onClick={() => void load()}>load images</Button>
+              <Button onClick={() => void load()}>Show images</Button>
             ) : status === "failed" ? (
-              <Button onClick={() => void load()}>retry images</Button>
+              <Button onClick={() => void load()}>Try again</Button>
             ) : null}
-            {status !== "blocked" && <Button onClick={block}>block images again</Button>}
+            {status !== "blocked" && <Button onClick={block}>Block images again</Button>}
           </div>
         </div>
       )}
@@ -261,7 +261,7 @@ export function MessageContent({
       ))}
       {plain ? (
         <pre className="wm-plain-message">
-          {(message.text || "this message has no plain-text content.")
+          {(message.text || "This message has no plain text version.")
             .split(/(https?:\/\/[^\s<>"\u0000-\u001f]+)/g)
             .map((part, i) => {
               if (!safeWebLink(part)) return part;
@@ -329,25 +329,24 @@ export function MessageContent({
       <Modal
         open={!!link}
         onClose={() => setLink(null)}
-        title={link?.menu ? "link details" : "check this destination"}
+        title={link?.menu ? "Link details" : "Check where this goes"}
       >
         {link && (
           <>
             <p className="wm-muted">
-              {suspiciousLink(link.href, link.label) ||
-                "this is the destination your browser will open."}
+              {suspiciousLink(link.href, link.label) || "Your browser will open this address."}
             </p>
             <code className="wm-link-destination">{link.href}</code>
             {link.original !== link.href && (
               <details>
-                <summary>original link</summary>
+                <summary>Link as sent</summary>
                 <code className="wm-link-destination">{link.original}</code>
               </details>
             )}
             <div className="wm-modal-actions">
-              <Button onClick={() => setLink(null)}>cancel</Button>
+              <Button onClick={() => setLink(null)}>Cancel</Button>
               <Button onClick={() => void navigator.clipboard.writeText(link.href).catch(() => {})}>
-                copy link
+                Copy link
               </Button>
               <a
                 className="wm-button primary"
@@ -356,7 +355,7 @@ export function MessageContent({
                 target="_blank"
                 onClick={() => setLink(null)}
               >
-                open link
+                Open link
               </a>
             </div>
           </>
@@ -364,9 +363,9 @@ export function MessageContent({
       </Modal>
       {message.quote && (
         <details className="wm-quote wm-content-quote">
-          <summary>show quoted message</summary>
+          <summary>Show earlier message</summary>
           <MessageFrame
-            title={`quoted message ${index + 1}`}
+            title={`Earlier message ${index + 1}`}
             html={message.quote}
             render={message.quoteRender}
             assets={assets}

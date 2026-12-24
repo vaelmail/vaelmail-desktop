@@ -5,7 +5,7 @@ export default function SettingsApp() {
   const { pathname, searchParams } = useWindowLocation();
   const section = pathname.split("/")[3] || "appearance";
   return (
-    <div className="wm v98-resource-app">
+    <div className="wm vx-page">
       <SettingsPanel section={section} controlTarget={searchParams.get("control")} />
     </div>
   );

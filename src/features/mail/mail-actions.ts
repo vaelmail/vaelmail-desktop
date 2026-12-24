@@ -16,44 +16,24 @@ export function mailActions({
 }): MenuEntry[] {
   const unread = items.some((item) => item.unread),
     starred = items.every((item) => item.starred);
-  return [
+  const bin = view === "trash" || view === "spam";
+  const entries: (MenuEntry | false)[] = [
     {
-      label: unread ? "mark as read" : "mark as unread",
+      label: unread ? "Mark as read" : "Mark as unread",
       action: () => run(unread ? "read" : "unread"),
     },
     {
-      label: starred ? "unstar" : "star",
+      label: starred ? "Remove star" : "Add star",
       action: () => run(starred ? "unstar" : "star"),
     },
-    {
-      label: "archive",
-      action: () => run("archive"),
-      disabled: view === "archive",
-    },
-    {
-      label: "trash",
-      action: () => run("trash"),
-      danger: true,
-      disabled: view === "trash",
-    },
-    { label: "move to folder", action: () => organize("move") },
-    { label: "add label", action: () => organize("label") },
-    { label: "snooze", action: () => organize("snooze") },
-    {
-      label: "restore to inbox",
-      action: () => run("restore"),
-      disabled: view === "inbox",
-    },
-    {
-      label: "mark as spam",
-      action: () => run("spam"),
-      disabled: view === "spam",
-    },
-    {
-      label: "delete permanently",
-      action: () => organize("delete"),
-      danger: true,
-      disabled: !["trash", "spam"].includes(view),
-    },
-  ].map((item) => ({ ...item, disabled: busy || item.disabled }));
+    view !== "archive" && { label: "Archive", action: () => run("archive") },
+    view !== "trash" && { label: "Move to trash", action: () => run("trash"), danger: true },
+    { label: "Move to folder", action: () => organize("move") },
+    { label: "Add label", action: () => organize("label") },
+    !bin && { label: "Remind me later", action: () => organize("snooze") },
+    view !== "inbox" && { label: "Move to inbox", action: () => run("restore") },
+    view !== "spam" && { label: "Mark as spam", action: () => run("spam") },
+    bin && { label: "Delete forever", action: () => organize("delete"), danger: true },
+  ];
+  return entries.flatMap((entry) => (entry ? [{ ...entry, disabled: busy }] : []));
 }

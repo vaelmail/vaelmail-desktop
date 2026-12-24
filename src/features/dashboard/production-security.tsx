@@ -1,4 +1,7 @@
 import { useSession } from "@/app/session";
+import { answerLost, numberChangeUnsure } from "@/lib/number-change";
+import { NumberCheck } from "./number-check";
+import { ConnectedApps } from "./connected-apps";
 import { Passkeys } from "./passkeys";
 import { MailboxEncryption } from "./mailbox-encryption";
 import { PanicLock, SecurityEvents } from "./security-events";
@@ -6,7 +9,7 @@ import { AppLink as NextLink } from "@/shell/app-link";
 import Image from "@/ui/image";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { encryptionQueryKey } from "@/features/mail/composer-pgp";
+import { encryptionQueryKey } from "@/lib/encryption/api";
 import { encryptionStatus } from "@/lib/encryption/api";
 import {
   ArrowRightIcon,
@@ -28,6 +31,8 @@ import {
   InlineError,
   SecretValue,
   VerificationFields,
+  digits,
+  digitCount,
 } from "./ui";
 
 type Credential = {
@@ -50,17 +55,42 @@ type Flow =
   | "codes"
   | "issued"
   | "revoke"
-  | "session";
+  | "session"
+  | "telegram";
+const scopeLabels: Record<string, string> = {
+  both: "Read and send",
+  imap: "Read only",
+  smtp: "Send only",
+};
+function sessionName(session: { name: string; current: boolean }) {
+  if (session.current) return "This browser";
+  return session.name === "telegram" ? "Telegram" : "Another browser";
+}
+function recoveryFile(codes: string[]) {
+  const made = new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(new Date());
+  return (
+    "VaelMail backup codes, made " +
+    made +
+    ".\nEach works once. You also need your account number.\nOlder sets no longer work.\n\n" +
+    codes.join("\n") +
+    "\n"
+  );
+}
 const titles: Record<Flow, string> = {
-  enable: "set up two-factor",
-  disable: "disable two-factor?",
-  replace: "replace recovery codes?",
-  rotate: "rotate account number",
-  credential: "connect a mail app",
-  codes: "save your recovery codes",
-  issued: "save your app credential",
-  revoke: "revoke this credential?",
-  session: "sign out this browser?",
+  enable: "Set up two-step sign-in",
+  disable: "Turn off the authenticator app?",
+  replace: "Make new backup codes?",
+  rotate: "Replace account number",
+  credential: "Use VaelMail in a mail app",
+  codes: "Save your backup codes",
+  issued: "Save your app password",
+  revoke: "Remove this app password?",
+  session: "Sign out that browser?",
+  telegram: "Connect Telegram",
 };
 export function ProductionSecurity() {
   const { account } = useAccount(),
@@ -85,6 +115,8 @@ export function ProductionSecurity() {
     [discard, setDiscard] = useState(false);
   const [rotation, setRotation] = useState<Rotation | null>(null),
     [proof, setProof] = useState("");
+  const [rotationSent, setRotationSent] = useState(false);
+  const [fromSetup, setFromSetup] = useState(false);
   const [label, setLabel] = useState(""),
     [scope, setScope] = useState("both");
   const [issued, setIssued] = useState<{
@@ -92,6 +124,10 @@ export function ProductionSecurity() {
     secret: string;
   } | null>(null);
   const [target, setTarget] = useState<{ id: string; label: string } | null>(null);
+  const [telegram, setTelegram] = useState<{
+    url: string;
+    expiresAt: string;
+  } | null>(null);
   const [credentials, setCredentials] = useState<Credential[]>([]),
     [credentialsLoading, setCredentialsLoading] = useState(true),
     [credentialsError, setCredentialsError] = useState("");
@@ -134,10 +170,12 @@ export function ProductionSecurity() {
     setCode("");
     setCodes([]);
     setRotation(null);
+    setRotationSent(false);
     setProof("");
     setSaved(false);
     setIssued(null);
     setTarget(null);
+    setTelegram(null);
     setLabel("");
     setScope("both");
     setDiscard(false);
@@ -146,6 +184,7 @@ export function ProductionSecurity() {
     reset();
     setFlow(next);
     setTarget(value ?? null);
+    setFromSetup(next === "enable");
   }
   function close() {
     if (inFlight.current) return;
@@ -168,12 +207,10 @@ export function ProductionSecurity() {
       await refresh();
     } catch {
       if (mounted.current)
-        setError(
-          "change saved, but account status could not refresh. reload the page after saving any values shown here.",
-        );
+        setError("The change was saved. Save what you see here, then reload the page.");
     }
   }
-  async function run(work: () => Promise<void>, generatesSecret = false) {
+  async function run(work: () => Promise<void>, generatesSecret = false, rotationCommit = false) {
     if (inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
@@ -182,14 +219,17 @@ export function ProductionSecurity() {
       await work();
     } catch (e) {
       if (mounted.current) {
-        const uncertain =
-          generatesSecret &&
-          (!(e instanceof Error && "status" in e) ||
-            Number((e as { status?: number }).status) >= 500);
+        const uncertain = (generatesSecret || rotationCommit) && answerLost(e);
+        if (rotationCommit) setRotationSent(uncertain);
         setError(
-          uncertain
-            ? "the response was interrupted. the change may have completed. refresh your account status before starting again. if new recovery codes were lost, replace them with fresh verification."
-            : (e as Error).message || "could not complete this change. try again.",
+          uncertain && rotationCommit
+            ? numberChangeUnsure
+            : uncertain
+              ? "We lost the connection. The change may have been made. Reload this page and check before you try again." +
+                (flow === "replace"
+                  ? " Your old codes may no longer work. If you have no new ones, make them again."
+                  : "")
+              : (e as Error).message || "We could not make this change. Try again.",
         );
       }
     } finally {
@@ -202,25 +242,30 @@ export function ProductionSecurity() {
     flow === "replace" ||
     flow === "credential" ||
     flow === "enable" ||
-    flow === "rotate";
+    flow === "rotate" ||
+    (flow === "telegram" && !telegram);
   return (
     <>
+      <div className="da-wrong">
+        <strong>Something wrong?</strong>
+        <NextLink className="wm-button" href="/dashboard/security?control=setting-panic-lock">
+          Lock everything
+        </NextLink>
+      </div>
       <div className="da-security-summary">
         <ShieldCheckIcon size={22} aria-hidden />
         <div>
           <strong>
-            {account.security.twoFactor
-              ? "two-factor authentication is on"
-              : "add a second layer of protection"}
+            {account.security.twoFactor ? "Two-step sign-in is on" : "Add a second lock"}
           </strong>
           <p>
             {account.security.twoFactor
-              ? "keep your account number and recovery codes somewhere safe."
-              : "an authenticator app protects your account if someone learns your account number."}
+              ? "Keep your account number and backup codes somewhere safe."
+              : "A code from your phone protects you if someone learns your account number."}
           </p>
         </div>
         <span className={"da-status-pill" + (account.security.twoFactor ? " enabled" : "")}>
-          {account.security.twoFactor ? "enabled" : "not enabled"}
+          {account.security.twoFactor ? "On" : "Off"}
         </span>
       </div>
       <NextLink className="da-task-row" href="/dashboard/checkup">
@@ -228,23 +273,23 @@ export function ProductionSecurity() {
           <ListChecksIcon size={20} aria-hidden />
         </span>
         <div>
-          <h3>security checkup</h3>
-          <p>review your sign-in factors, sessions and encryption in one list.</p>
+          <h3>Security checkup</h3>
+          <p>Sign-in, browsers and encryption in one list.</p>
         </div>
         <ArrowRightIcon size={18} aria-hidden />
       </NextLink>
       <AccountSection
-        title="two-factor & recovery"
+        title="Two-step sign-in"
         id="setting-two-factor-authentication"
-        description="use an authenticator app for a second step at sign-in."
+        description="A second step when you sign in."
       >
         <div className="da-setting-row">
           <div>
-            <h3>authenticator app</h3>
+            <h3>Authenticator app</h3>
             <p>
               {(account.security.totp ?? account.security.twoFactor)
-                ? "your account requires a code when signing in."
-                : "scan a QR code, verify your app and save your recovery codes."}
+                ? "You enter a code from your phone when you sign in."
+                : "Scan a square code with an app on your phone, then save your backup codes."}
             </p>
           </div>
           <Button
@@ -254,80 +299,122 @@ export function ProductionSecurity() {
             }
           >
             {(account.security.totp ?? account.security.twoFactor)
-              ? "disable authenticator"
-              : "set up authenticator"}
+              ? "Turn off the app"
+              : "Set up the app"}
           </Button>
         </div>
         {account.security.twoFactor && (
           <div className="da-setting-row" id="setting-recovery-codes" tabIndex={-1}>
             <div>
-              <h3>recovery codes</h3>
+              <h3>Backup codes</h3>
               <p>
-                {account.security.recoveryCount} unused codes. each replaces one authenticator
-                check; you still need your account number.
+                {account.security.recoveryCount === 1
+                  ? "1 code"
+                  : account.security.recoveryCount + " codes"}{" "}
+                left. Each one works once instead of a code from your app. You still need your
+                account number.
               </p>
             </div>
-            <Button onClick={() => open("replace")}>replace codes</Button>
+            <Button onClick={() => open("replace")}>Make new codes</Button>
           </div>
         )}
       </AccountSection>
-      <Passkeys />
-      <MailboxEncryption />
       <AccountSection
-        title="account number"
+        title="Check your saved copy"
+        id="setting-check-number"
+        description="Find out now if what you wrote down is right, not on the day you need it."
+      >
+        <NumberCheck hasCodes={account.security.recoveryCount > 0} real />
+      </AccountSection>
+      <Passkeys />
+      <AccountSection
+        title="Account number"
         id="setting-account-key"
-        description="your saved number is the key to your account. vael cannot reveal or recover it."
+        description="This number is the key to your account. We cannot show it or get it back."
       >
         <div className="da-setting-row">
           <div>
-            <h3>replace your account number</h3>
+            <h3>Replace your account number</h3>
             <p>
-              rotation signs out every browser and revokes every mail app credential after you save
-              and verify the replacement.
+              This signs out every browser and removes every app password. It happens only after you
+              save the new number.
             </p>
             {account.security.keyChangedAt && (
-              <p className="da-small">
-                version {account.security.keyVersion} · changed{" "}
-                {dateLabel(account.security.keyChangedAt)}
-              </p>
+              <p className="da-small">Changed {dateLabel(account.security.keyChangedAt)}</p>
             )}
           </div>
-          <Button onClick={() => open("rotate")}>rotate number</Button>
+          <Button onClick={() => open("rotate")}>Replace number</Button>
         </div>
       </AccountSection>
       <AccountSection
-        title="mail apps"
-        id="setting-mail-apps"
-        description="create a separate credential for each app. your account number is never a mail app password."
+        title="Where you are signed in"
+        id="setting-sessions"
+        description="Browsers and apps that can open your account right now."
+      >
+        {account.sessions.map((s) => (
+          <div className="da-setting-row" key={s.id}>
+            <div>
+              <h3 data-sensitive>{sessionName(s)}</h3>
+              <p>Last used {dateLabel(s.lastActive)}</p>
+            </div>
+            {!s.current && (
+              <Button onClick={() => open("session", { id: s.id, label: sessionName(s) })}>
+                Sign out
+              </Button>
+            )}
+          </div>
+        ))}
+      </AccountSection>
+      <ConnectedApps />
+      <AccountSection
+        title="Telegram"
+        id="setting-telegram"
+        description="Read and send mail and manage aliases in @vaelmail_bot."
       >
         <div className="da-setting-row">
           <div>
-            <h3>connect over IMAP or SMTP</h3>
-            <p>free accounts can synchronize mail. sending requires plus.</p>
+            <h3>Sign in to the bot</h3>
+            <p>You get a link that works once. Your account number never goes to Telegram.</p>
           </div>
-          <Button onClick={() => open("credential")}>connect a mail app</Button>
+          <Button onClick={() => open("telegram")}>Connect Telegram</Button>
+        </div>
+      </AccountSection>
+      <SecurityEvents />
+      <MailboxEncryption />
+      <AccountSection
+        title="Other mail apps"
+        id="setting-mail-apps"
+        description="Each app gets its own password. Your account number is never used there."
+      >
+        <div className="da-setting-row">
+          <div>
+            <h3>Use VaelMail in another mail app</h3>
+            <p>Free can read mail in an app. Sending needs Plus.</p>
+          </div>
+          <Button onClick={() => open("credential")}>Add a mail app</Button>
         </div>
         {mailboxEncrypted && (
           <p className="da-small" role="note">
-            your mailbox is encrypted. mail apps (IMAP) that sign in with an app password cannot
-            read your encrypted mail.
+            Your mailbox is encrypted. Other mail apps cannot read your encrypted mail.
           </p>
         )}
         {credentialsLoading && (
           <p className="da-muted" role="status">
-            loading mail app credentials…
+            Loading your app passwords...
           </p>
         )}
         {credentialsError && (
           <>
             <InlineError message={credentialsError} />
             <Button onClick={() => void load()} disabled={credentialsLoading}>
-              retry credentials
+              Try again
             </Button>
           </>
         )}
         {!credentialsLoading && !credentialsError && !credentials.some((c) => !c.revoked_at) && (
-          <p className="da-empty-message">no mail apps connected yet.</p>
+          <p className="da-empty-message">
+            No mail apps yet. Add one to read your mail on your phone or computer.
+          </p>
         )}
         {credentials
           .filter((c) => !c.revoked_at)
@@ -336,55 +423,43 @@ export function ProductionSecurity() {
               <div>
                 <h3 data-sensitive>{c.label}</h3>
                 <p>
-                  {c.scope === "both" ? "imap & smtp" : c.scope} · created {dateLabel(c.created_at)}
-                  {c.last_used_at ? " · last used " + dateLabel(c.last_used_at) : " · not used yet"}
+                  {scopeLabels[c.scope] || c.scope}. Made {dateLabel(c.created_at)}.{" "}
+                  {c.last_used_at
+                    ? "Last used " + dateLabel(c.last_used_at) + "."
+                    : "Not used yet."}
                 </p>
               </div>
-              <Button onClick={() => open("revoke", { id: c.id, label: c.label })}>revoke</Button>
+              <Button onClick={() => open("revoke", { id: c.id, label: c.label })}>Remove</Button>
             </div>
           ))}
         <details className="da-connection-help">
-          <summary>mail server settings</summary>
+          <summary>Server settings</summary>
           <ConnectionDetails />
         </details>
       </AccountSection>
-      <AccountSection title="browser sessions" description="browsers with access to your account.">
-        {account.sessions.map((s) => (
-          <div className="da-setting-row" key={s.id}>
-            <div>
-              <h3 data-sensitive>
-                {s.name} {s.current && <span className="da-status-pill enabled">this browser</span>}
-              </h3>
-              <p>last active {dateLabel(s.lastActive)}</p>
-            </div>
-            {!s.current && (
-              <Button onClick={() => open("session", { id: s.id, label: s.name })}>sign out</Button>
-            )}
-          </div>
-        ))}
-      </AccountSection>
-      <SecurityEvents />
       <PanicLock />
       <InlineError message={!flow ? error : ""} />
       <AccountDialog
         open={!!flow}
         onClose={close}
-        title={discard ? "close without saving?" : flow ? titles[flow] : "security"}
+        title={discard ? "Close without saving?" : flow ? titles[flow] : "Security"}
       >
         {discard ? (
           <div className="wm-form">
             <p>
-              these values are shown only once. closing this dialog discards your copy.{" "}
+              You see this only once. If you close now, it is gone.{" "}
               {flow === "codes"
-                ? "you can replace recovery codes again with fresh verification."
+                ? "You can make new codes again."
                 : rotation
-                  ? "your current account number will keep working unless rotation was confirmed."
-                  : "you can revoke this credential and create another."}
+                  ? rotationSent
+                    ? "We could not tell if the change went through. Copy the new number before you close, and keep your old one too. One of them works."
+                    : "Nothing has changed yet. Your old account number keeps working."
+                  : "You can remove this password and make another."}
             </p>
             <DialogActions>
-              <Button onClick={() => setDiscard(false)}>keep saving</Button>
+              <Button onClick={() => setDiscard(false)}>Go back and save it</Button>
               <Button danger onClick={reset}>
-                discard & close
+                {rotationSent ? "I kept both numbers, close" : "Close without saving"}
               </Button>
             </DialogActions>
           </div>
@@ -403,13 +478,13 @@ export function ProductionSecurity() {
             {flow === "enable" && (
               <>
                 <div className="da-step-label">
-                  {setup ? "step 2 of 3" : "step 1 of 3"}
-                  <span>{setup ? "connect your authenticator" : "verify your account"}</span>
+                  {setup ? "Step 2 of 3" : "Step 1 of 3"}
+                  <span>{setup ? "Connect your app" : "Confirm it is you"}</span>
                 </div>
                 {!setup && (
                   <p>
-                    you&#39;ll need an authenticator app. after verifying your code, save the
-                    recovery codes so you can sign in if you lose access to the app.
+                    You need an authenticator app on your phone. At the end you save backup codes,
+                    in case you lose the phone.
                   </p>
                 )}
                 {setup && (
@@ -418,17 +493,17 @@ export function ProductionSecurity() {
                       <Image
                         unoptimized
                         src={setup.qr}
-                        alt="authenticator setup QR code"
+                        alt="Square code to scan with your authenticator app"
                         width={200}
                         height={200}
                       />
                     </div>
                     <details className="da-manual-setup">
-                      <summary>can&#39;t scan? enter a setup key</summary>
-                      <SecretValue label="setup key" value={setup.secret} />
+                      <summary>Cannot scan? Type a setup key</summary>
+                      <SecretValue label="Setup key" value={setup.secret} />
                     </details>
                     <label>
-                      six-digit code
+                      6-digit code from the app
                       <input
                         name="code"
                         inputMode="numeric"
@@ -445,38 +520,36 @@ export function ProductionSecurity() {
             )}
             {flow === "disable" && (
               <p>
-                your authenticator will stop working. if passkeys remain enabled, they and your
-                recovery codes will continue working. otherwise, two-factor authentication and
-                recovery codes will be disabled.
+                Codes from your app will stop working. Passkeys and backup codes keep working if you
+                have a passkey. Without one, two-step sign-in turns off.
               </p>
             )}
             {flow === "replace" && (
               <p>
-                all current recovery codes will stop working, including any saved copies. your
-                authenticator stays enabled. save the new set when it appears.
+                Your old backup codes stop working, saved copies too. Your app keeps working. Save
+                the new codes when you see them.
               </p>
             )}
             {flow === "rotate" && !rotation && (
               <p>
-                save and verify the replacement before confirming. confirming signs out every
-                browser and revokes every app credential.
+                First save the new number and type it back. Then every browser is signed out and
+                every app password is removed.
               </p>
             )}
             {flow === "rotate" && rotation && (
               <>
                 <div className="da-step-label">
-                  step 2 of 2<span>save and verify the replacement</span>
+                  Step 2 of 2<span>Save the new number</span>
                 </div>
                 <p>
-                  your current number keeps working until you confirm. vael cannot recover the
-                  replacement.
+                  Your old number keeps working until you confirm. We cannot get the new one back.
                 </p>
-                <SecretValue label="new account number" value={rotation.accountKey} />
+                <SecretValue label="New account number" value={rotation.accountKey} />
                 <Button
                   onClick={() => downloadText("vael-account-number.txt", rotation.accountKey)}
                 >
                   <DownloadSimpleIcon size={16} aria-hidden />
-                  download number
+                  Download number
                 </Button>
                 <label className="da-checkbox">
                   <input
@@ -485,31 +558,31 @@ export function ProductionSecurity() {
                     disabled={busy}
                     onChange={(e) => setSaved(e.target.checked)}
                   />
-                  i saved the new number
+                  I saved the new number
                 </label>
                 <label>
-                  re-enter the replacement
+                  Type the new number
                   <input
                     name="newNumber"
                     type="password"
                     inputMode="numeric"
                     autoComplete="off"
-                    maxLength={16}
+                    maxLength={40}
                     value={proof}
-                    onChange={(e) => setProof(e.target.value)}
+                    onChange={(e) => setProof(digits(e.target.value))}
                     disabled={busy}
                   />
+                  <span className="da-field-help">{digitCount(proof)}</span>
                 </label>
                 {!!account.security.passkeyCount && (
                   <Button onClick={() => setFactor(factor === "@passkey" ? "" : "@passkey")}>
-                    {factor === "@passkey" ? "use a code" : "verify with a passkey"}
+                    {factor === "@passkey" ? "Use a code instead" : "Use a passkey"}
                   </Button>
                 )}
                 {account.security.twoFactor && factor !== "@passkey" && (
                   <label>
-                    fresh authenticator or unused recovery code
+                    A new code from your app, or an unused backup code
                     <input
-                      aria-label="rotation verification code"
                       name="factor"
                       autoComplete="one-time-code"
                       autoCapitalize="none"
@@ -525,31 +598,29 @@ export function ProductionSecurity() {
             )}
             {flow === "credential" && (
               <>
-                <p>
-                  give this connection a name you&#39;ll recognize. its password will be shown once.
-                </p>
+                <p>Give it a name you know. You see its password only once.</p>
                 <label>
-                  credential label
+                  Name for this app
                   <input
                     name="label"
                     maxLength={80}
                     value={label}
                     onChange={(e) => setLabel(e.target.value)}
                     disabled={busy}
-                    placeholder="e.g. thunderbird"
+                    placeholder="Like Thunderbird"
                   />
                 </label>
                 <label>
-                  protocol
+                  What it may do
                   <VaelSelect
-                    aria-label="protocol"
+                    aria-label="What it may do"
                     value={scope}
                     disabled={busy}
                     onChange={(e) => setScope(e.target.value)}
                   >
-                    <option value="both">imap & smtp</option>
-                    <option value="imap">imap only</option>
-                    <option value="smtp">smtp only</option>
+                    <option value="both">Read and send</option>
+                    <option value="imap">Read only</option>
+                    <option value="smtp">Send only</option>
                   </VaelSelect>
                 </label>
               </>
@@ -569,11 +640,12 @@ export function ProductionSecurity() {
             {flow === "codes" && (
               <>
                 <div className="da-step-label">
-                  recovery codes<span>shown once</span>
+                  {fromSetup ? "Step 3 of 3" : "Backup codes"}
+                  <span>Shown once</span>
                 </div>
                 <p>
-                  each code can be used once in place of your authenticator. keep your account
-                  number too: these codes cannot replace it.
+                  Each code works once instead of a code from your app. Keep your account number
+                  too.
                 </p>
                 <ul className="da-recovery-codes">
                   {codes.map((c) => (
@@ -583,11 +655,13 @@ export function ProductionSecurity() {
                   ))}
                 </ul>
                 <div className="da-inline-actions">
-                  <Button onClick={() => downloadText("vael-recovery-codes.txt", codes.join("\n"))}>
+                  <Button
+                    onClick={() => downloadText("vael-recovery-codes.txt", recoveryFile(codes))}
+                  >
                     <DownloadSimpleIcon size={16} aria-hidden />
-                    download codes
+                    Download codes
                   </Button>
-                  <CopyButton value={codes.join("\n")} label="copy codes" />
+                  <CopyButton value={codes.join("\n")} label="Copy codes" />
                 </div>
                 <label className="da-checkbox">
                   <input
@@ -595,29 +669,26 @@ export function ProductionSecurity() {
                     checked={saved}
                     onChange={(e) => setSaved(e.target.checked)}
                   />
-                  i saved my recovery codes
+                  I saved my backup codes
                 </label>
               </>
             )}
             {flow === "issued" && issued && (
               <>
-                <p>
-                  use this login as your app&#39;s username and this password for the selected
-                  protocols. keep both somewhere safe.
-                </p>
-                <SecretValue label="login" value={issued.login} />
-                <SecretValue label="password" value={issued.secret} />
+                <p>Put this name and password into your mail app. Keep both somewhere safe.</p>
+                <SecretValue label="Username" value={issued.login} />
+                <SecretValue label="Password" value={issued.secret} />
                 <ConnectionDetails />
                 <Button
                   onClick={() =>
                     downloadText(
-                      "vael-app-credential.txt",
-                      "login: " + issued.login + "\npassword: " + issued.secret,
+                      "vael-app-password.txt",
+                      "Username: " + issued.login + "\nPassword: " + issued.secret,
                     )
                   }
                 >
                   <DownloadSimpleIcon size={16} aria-hidden />
-                  download credential
+                  Download
                 </Button>
                 <label className="da-checkbox">
                   <input
@@ -625,23 +696,47 @@ export function ProductionSecurity() {
                     checked={saved}
                     onChange={(e) => setSaved(e.target.checked)}
                   />
-                  i saved this credential
+                  I saved this password
                 </label>
               </>
             )}
             {flow === "revoke" && (
               <p>
-                &quot;{target?.label}&quot; will lose access to your mailbox. configure a new
-                credential in that app if you want to reconnect it.
+                &quot;{target?.label}&quot; will lose access to your mail. To use it again, make a
+                new password.
               </p>
             )}
+            {flow === "telegram" && !telegram && (
+              <p>Confirm it&#39;s you to get a sign-in link for @vaelmail_bot.</p>
+            )}
+            {flow === "telegram" && telegram && (
+              <>
+                <p>
+                  Open the link where you use Telegram. It works once, until{" "}
+                  {new Date(telegram.expiresAt).toLocaleTimeString([], {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                  .
+                </p>
+                <a
+                  className="wm-button primary"
+                  href={telegram.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Open @vaelmail_bot
+                </a>
+                <CopyButton value={telegram.url} label="Copy link" />
+              </>
+            )}
             {flow === "session" && (
-              <p>&quot;{target?.label}&quot; will be signed out. this browser keeps its access.</p>
+              <p>{target?.label} will be signed out. This browser stays signed in.</p>
             )}
             <InlineError message={error} />
             <DialogActions>
               <Button disabled={busy} onClick={close}>
-                {flow === "codes" || flow === "issued" ? "close" : "cancel"}
+                {flow === "codes" || flow === "issued" ? "Close" : "Cancel"}
               </Button>
               {flow === "enable" && (
                 <Button
@@ -678,7 +773,7 @@ export function ProductionSecurity() {
                     }, true)
                   }
                 >
-                  {setup ? "verify & enable" : "continue to setup"}
+                  {setup ? "Turn on" : "Continue"}
                 </Button>
               )}
               {(flow === "disable" || flow === "replace") && (
@@ -706,7 +801,7 @@ export function ProductionSecurity() {
                     }, flow === "replace")
                   }
                 >
-                  {flow === "disable" ? "disable two-factor" : "replace codes"}
+                  {flow === "disable" ? "Turn off the app" : "Make new codes"}
                 </Button>
               )}
               {flow === "rotate" && (
@@ -722,31 +817,35 @@ export function ProductionSecurity() {
                       : !/^[0-9]{16}$/.test(number) || (account.security.twoFactor && !factor)
                   }
                   onClick={() =>
-                    void run(async () => {
-                      if (!rotation) {
-                        const result = await perform<Rotation>("rotation-begin");
-                        if (mounted.current) {
-                          setRotation(result);
-                          setFactor("");
+                    void run(
+                      async () => {
+                        if (!rotation) {
+                          const result = await perform<Rotation>("rotation-begin");
+                          if (mounted.current) {
+                            setRotation(result);
+                            setFactor("");
+                          }
+                        } else {
+                          await saveOpenDrafts();
+                          await perform("rotation-commit", {
+                            grant: rotation.grant,
+                            newNumber: proof,
+                            saved: true,
+                          });
+                          await recovery.drafts
+                            .where("mailboxId")
+                            .equals(data.mailbox.id)
+                            .delete()
+                            .catch(() => {});
+                          void useSession.getState().signOut();
                         }
-                      } else {
-                        await saveOpenDrafts();
-                        await perform("rotation-commit", {
-                          grant: rotation.grant,
-                          newNumber: proof,
-                          saved: true,
-                        });
-                        await recovery.drafts
-                          .where("mailboxId")
-                          .equals(data.mailbox.id)
-                          .delete()
-                          .catch(() => {});
-                        void useSession.getState().signOut();
-                      }
-                    }, true)
+                      },
+                      true,
+                      !!rotation,
+                    )
                   }
                 >
-                  {rotation ? "confirm rotation & sign out" : "create replacement"}
+                  {rotation ? "Use the new number and sign out" : "Make a new number"}
                 </Button>
               )}
               {flow === "credential" && (
@@ -775,12 +874,34 @@ export function ProductionSecurity() {
                     }, true)
                   }
                 >
-                  create credential
+                  Make a password
+                </Button>
+              )}
+              {flow === "telegram" && !telegram && (
+                <Button
+                  primary
+                  busy={busy}
+                  disabled={!/^[0-9]{16}$/.test(number) || (account.security.twoFactor && !factor)}
+                  onClick={() =>
+                    void run(async () => {
+                      const result = await perform<{
+                        url: string;
+                        expiresAt: string;
+                      }>("telegram-link");
+                      if (mounted.current) {
+                        setTelegram(result);
+                        setNumber("");
+                        setFactor("");
+                      }
+                    })
+                  }
+                >
+                  Make a link
                 </Button>
               )}
               {(flow === "codes" || flow === "issued") && (
                 <Button primary disabled={!saved} onClick={reset}>
-                  done
+                  Done
                 </Button>
               )}
               {(flow === "revoke" || flow === "session") && (
@@ -807,7 +928,7 @@ export function ProductionSecurity() {
                     })
                   }
                 >
-                  {flow === "revoke" ? "revoke credential" : "sign out browser"}
+                  {flow === "revoke" ? "Remove password" : "Sign out browser"}
                 </Button>
               )}
             </DialogActions>
@@ -821,20 +942,20 @@ function ConnectionDetails() {
   return (
     <dl className="da-connection-details">
       <div>
-        <dt>server</dt>
+        <dt>Server</dt>
         <dd>mail.vael.email</dd>
       </div>
       <div>
         <dt>IMAP</dt>
-        <dd>993 · TLS</dd>
+        <dd>993, TLS</dd>
       </div>
       <div>
         <dt>SMTP</dt>
-        <dd>587 · STARTTLS</dd>
+        <dd>587, STARTTLS</dd>
       </div>
       <div>
-        <dt>SMTP alternative</dt>
-        <dd>465 · TLS</dd>
+        <dt>SMTP, second choice</dt>
+        <dd>465, TLS</dd>
       </div>
     </dl>
   );

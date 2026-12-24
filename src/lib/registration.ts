@@ -2,33 +2,16 @@ import type { VaelPlan } from "./vael";
 
 export const prepayPeriods = [1, 3, 6, 12] as const;
 export type PrepayMonths = (typeof prepayPeriods)[number];
-export type RegistrationStage = "plan" | "prepay" | "details";
-export type RegistrationState = { plan: VaelPlan; stage: RegistrationStage; months: PrepayMonths };
+export type RegistrationState = { plan: VaelPlan; months: PrepayMonths };
 
 export function registrationState(query: {
   plan: string | null;
-  step: string | null;
   months: string | null;
 }): RegistrationState {
-  const plan = query.plan === "plus" ? "plus" : "free";
-  const validMonths = prepayPeriods.find((period) => String(period) === query.months);
-  const months = validMonths ?? 1;
-  const stage =
-    query.step === "details"
-      ? plan === "plus" && !validMonths
-        ? "prepay"
-        : "details"
-      : query.step === "prepay" && plan === "plus"
-        ? "prepay"
-        : "plan";
-  return { plan, stage, months };
-}
-
-export function registrationHref({ plan, stage, months }: RegistrationState) {
-  const query = new URLSearchParams({ plan });
-  if (stage !== "plan") query.set("step", stage);
-  if (plan === "plus") query.set("months", String(months));
-  return `/register?${query}`;
+  return {
+    plan: query.plan === "plus" ? "plus" : "free",
+    months: prepayPeriods.find((period) => String(period) === query.months) ?? 1,
+  };
 }
 
 export const planPrices: Record<PrepayMonths, number> = {

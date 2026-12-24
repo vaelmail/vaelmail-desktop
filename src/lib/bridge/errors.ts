@@ -1,4 +1,5 @@
 import { isMailboxLockedFailure, reportMailboxLocked } from "@/lib/encryption/lock-state";
+import { errorSentence } from "@/lib/error-sentences";
 import type { ApiFailure } from "@/lib/mail/types";
 
 export type BridgeFailure =
@@ -14,7 +15,7 @@ export class ApiError extends Error {
     public status: number,
     public detail: ApiFailure,
   ) {
-    super(detail.message);
+    super(errorSentence(detail.code, detail.message));
     if (isMailboxLockedFailure(status, detail)) reportMailboxLocked();
   }
 }
@@ -36,15 +37,15 @@ export class BridgeError extends Error {
 function describeFailure(failure: BridgeFailure): string {
   switch (failure.kind) {
     case "offline":
-      return "You appear to be offline.";
+      return "We can't reach VaelMail. Check your internet and try again.";
     case "sessionEnded":
-      return "Your session has ended. Sign in again.";
+      return "You are signed out. Sign in again.";
     case "challenge":
-      return "VaelMail is verifying traffic. Try again in a moment.";
+      return "VaelMail is checking the traffic. Try again in a moment.";
     case "cancelled":
-      return "The request was cancelled.";
+      return "That was cancelled.";
     case "status":
-      return `The server answered with status ${failure.status}.`;
+      return `That did not work (${failure.status}). Try again in a moment.`;
     case "invalid":
       return failure.message;
   }

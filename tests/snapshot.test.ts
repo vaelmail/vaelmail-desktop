@@ -1,8 +1,10 @@
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
-import { bootstrap, inbox, conversation } from "@/lib/bridge/mock-data";
+import { bootstrap, conversation, listMail } from "@/lib/bridge/mock/data";
 import { applySnapshot, type MailboxSnapshot } from "@/features/mailbox/snapshot";
 import { defaultFilter, mailOptions, mailScope } from "@/lib/mail/queries";
+
+const inbox = listMail(new URLSearchParams("view=inbox")).items;
 
 function client() {
   const instance = new QueryClient();
@@ -39,7 +41,7 @@ describe("applySnapshot", () => {
     const { resources: _omitted, ...withoutResources } = snapshot().bootstrap;
     applySnapshot(queries, snapshot({ bootstrap: withoutResources, partial: true }));
     expect(queries.getQueryData<typeof bootstrap>(["bootstrap"])?.resources.contacts).toHaveLength(
-      2,
+      bootstrap.resources.contacts.length,
     );
   });
 
@@ -51,7 +53,9 @@ describe("applySnapshot", () => {
       mailbox: { ...other.bootstrap.mailbox, generation: 2 },
     };
     expect(applySnapshot(queries, other)).toBe(false);
-    expect(queries.getQueryData<typeof bootstrap>(["bootstrap"])?.counts.inbox).toBe(3);
+    expect(queries.getQueryData<typeof bootstrap>(["bootstrap"])?.counts.inbox).toBe(
+      bootstrap.counts.inbox,
+    );
   });
 
   it("keeps a scrolled inbox on partial snapshots", () => {
@@ -69,7 +73,10 @@ describe("applySnapshot", () => {
 
   it("stores warm conversations under their thread keys", () => {
     const queries = client();
-    applySnapshot(queries, snapshot({ threads: [{ id: "t1", conversation: conversation("t1") }] }));
+    applySnapshot(
+      queries,
+      snapshot({ threads: [{ id: "t1", conversation: conversation("t1")! }] }),
+    );
     expect(queries.getQueryData(["thread", "mock-mailbox", 1, "t1"])).toBeDefined();
   });
 });

@@ -47,7 +47,7 @@ export const defaultSettings: Settings = {
   afterAction: "next",
   defaultIdentity: "",
   plainText: false,
-  undoSeconds: 0,
+  undoSeconds: 10,
   inAppNotifications: true,
   desktopNotifications: false,
   images: "ask",
@@ -66,6 +66,7 @@ export type Mailbox = {
   address: string;
   plan: Plan;
   timezone: string;
+  timezoneChosen?: boolean;
   settings: Settings;
   generation: number;
   createdAt: string;
@@ -207,6 +208,14 @@ export type Alias = {
   generated: boolean;
   enabled: boolean;
   order: number;
+  keep?: boolean;
+  closesAt?: string | null;
+};
+export type AliasSenders = {
+  aliasId: string;
+  address: string;
+  senders: { domain: string; since: string }[];
+  people?: boolean;
 };
 export type Service = {
   id: string;
@@ -407,12 +416,13 @@ export const settingsSections = [
   ["organization", "organization"],
   ["rules", "rules"],
   ["shortcuts", "shortcuts"],
+  ["computer", "this computer"],
 ] as const;
 export function formatBytes(bytes: number) {
-  if (bytes < 1000) return bytes + " b";
-  if (bytes < 1e6) return (bytes / 1000).toFixed(1) + " kb";
-  if (bytes < 1e9) return (bytes / 1e6).toFixed(1) + " mb";
-  return (bytes / 1e9).toFixed(1) + " gb";
+  if (bytes < 1000) return bytes + " B";
+  if (bytes < 1e6) return (bytes / 1000).toFixed(1) + " KB";
+  if (bytes < 1e9) return (bytes / 1e6).toFixed(1) + " MB";
+  return (bytes / 1e9).toFixed(1) + " GB";
 }
 export function initials(name: string) {
   return (
@@ -442,5 +452,6 @@ export type SendPreparation = {
     hash: string;
     status: "cleaned" | "unchanged" | "original-required";
     reason?: string;
+    removed?: string[];
   }[];
 };

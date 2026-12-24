@@ -1,0 +1,79 @@
+:root {
+  --font: "Manrope Variable", "Manrope", system-ui, sans-serif;
+  --mono: "Geist Mono", ui-monospace, monospace;
+  --radius-pane: 14px;
+  --radius: 10px;
+  --radius-small: 7px;
+  --gap: 8px;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --fast: 120ms;
+  --normal: 200ms;
+  --titlebar: 48px;
+  color-scheme: dark;
+  --bg: #0b110e;
+  --bg-glow: #1a2a1c;
+  --pane: #131a17;
+  --raised: #1a231f;
+  --hover: #202b26;
+  --pressed: #28352f;
+  --field: #0e1512;
+  --line: rgb(214 235 205 / 9%);
+  --line-strong: rgb(214 235 205 / 18%);
+  --text: #e8efe3;
+  --muted: #a3b1a1;
+  --faint: #83917f;
+  --accent: #b9d778;
+  --accent-strong: #cbe68f;
+  --on-accent: #16200c;
+  --soft: rgb(185 215 120 / 13%);
+  --soft-strong: rgb(185 215 120 / 22%);
+  --danger: #f39b8d;
+  --danger-soft: rgb(243 155 141 / 13%);
+  --warn: #e8c077;
+  --warn-soft: rgb(232 192 119 / 13%);
+  --info: #93c1e4;
+  --scrim: rgb(4 8 6 / 58%);
+  --shadow: 0 1px 2px rgb(0 0 0 / 30%);
+  --shadow-float: 0 18px 48px rgb(0 0 0 / 46%), 0 2px 8px rgb(0 0 0 / 32%);
+  --thumb: rgb(214 235 205 / 20%);
+  --thumb-hover: rgb(214 235 205 / 34%);
+}
+
+:root[data-vael-theme="light"] {
+  color-scheme: light;
+  --bg: #dbe3d3;
+  --bg-glow: #edf3e4;
+  --pane: #fcfdf9;
+  --raised: #f3f6ed;
+  --hover: #ebf0e3;
+  --pressed: #dfe7d5;
+  --field: #ffffff;
+  --line: rgb(33 53 22 / 11%);
+  --line-strong: rgb(33 53 22 / 22%);
+  --text: #1c2518;
+  --muted: #55624f;
+  --faint: #68745f;
+  --accent: #3f6b22;
+  --accent-strong: #305518;
+  --on-accent: #ffffff;
+  --soft: rgb(63 107 34 / 10%);
+  --soft-strong: rgb(63 107 34 / 18%);
+  --danger: #a93423;
+  --danger-soft: rgb(169 52 35 / 9%);
+  --warn: #7c5607;
+  --warn-soft: rgb(168 118 12 / 12%);
+  --info: #1f5f8f;
+  --scrim: rgb(35 48 28 / 34%);
+  --shadow: 0 1px 2px rgb(35 48 28 / 8%);
+  --shadow-float: 0 18px 48px rgb(35 48 28 / 20%), 0 2px 8px rgb(35 48 28 / 10%);
+  --thumb: rgb(33 53 22 / 20%);
+  --thumb-hover: rgb(33 53 22 / 36%);
+}
+
+:root[data-vael-text="large"] {
+  font-size: 112%;
+}
+
+:root[data-vael-text="xl"] {
+  font-size: 125%;
+}

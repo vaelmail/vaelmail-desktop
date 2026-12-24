@@ -30,42 +30,42 @@ export function PasskeyPrompt() {
     >
       <Dialog.Portal>
         <Dialog.Backdrop className="wm-backdrop" />
-        <Dialog.Popup className="wm-dialog vd-passkey-dialog">
+        <Dialog.Popup className="wm-dialog vx-passkey-dialog">
           <div className="wm-modal-heading">
             <div>
-              <Dialog.Title className="wm-title">confirm with your passkey</Dialog.Title>
+              <Dialog.Title className="wm-title">Confirm with your passkey</Dialog.Title>
               <Dialog.Description className="wm-muted">
-                finish this in the browser window that just opened.
+                Finish this in the browser window that just opened.
               </Dialog.Description>
             </div>
-            <Dialog.Close className="wm-icon" aria-label="cancel passkey confirmation">
+            <Dialog.Close className="wm-icon" aria-label="Cancel">
               <XIcon size={18} />
             </Dialog.Close>
           </div>
-          <div className="vd-passkey" aria-live="polite">
-            <div className="vd-passkey-intro">
+          <div className="vx-passkey" aria-live="polite">
+            <div className="vx-passkey-intro">
               <FingerprintIcon size={32} weight="duotone" aria-hidden />
               <p>
-                passkeys belong to vaelmail.com, so your browser checks them. approve there and this
-                change continues on its own.
+                Passkeys belong to vaelmail.com, so your browser checks them. Approve there, and
+                this goes on by itself.
               </p>
             </div>
             {prompt.phase === "waiting" ? (
-              <div className="vd-passkey-waiting v98-panel">
-                <span className="vd-passkey-label">check that the browser shows</span>
-                <strong className="vd-passkey-code">
+              <div className="vx-passkey-waiting">
+                <span className="vx-passkey-label">Check that the browser shows</span>
+                <strong className="vx-passkey-code">
                   {prompt.code.slice(0, 3)} {prompt.code.slice(3)}
                 </strong>
-                <span className="vd-passkey-status">
-                  <span className="vd-passkey-pulse" aria-hidden />
-                  waiting for approval · {remaining(prompt.deadline)}
+                <span className="vx-passkey-status">
+                  <span className="vx-passkey-pulse" aria-hidden />
+                  Waiting for you, {remaining(prompt.deadline)}
                 </span>
               </div>
             ) : (
-              <p className="wm-muted">opening your browser…</p>
+              <p className="wm-muted">Opening your browser…</p>
             )}
             <div className="wm-modal-actions">
-              <Button onClick={cancel}>cancel</Button>
+              <Button onClick={cancel}>Cancel</Button>
             </div>
           </div>
         </Dialog.Popup>

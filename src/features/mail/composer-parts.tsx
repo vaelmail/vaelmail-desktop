@@ -10,8 +10,10 @@ import {
   TextItalicIcon,
   XIcon,
 } from "@phosphor-icons/react";
-import { formatBytes, type Attachment } from "@/lib/mail/types";
+import { type Attachment } from "@/lib/mail/types";
+import { fileProblem } from "./compose-text";
 import { Button, IconButton } from "@/ui/controls";
+import { sizeText } from "./mail-text";
 
 export type PendingUpload = {
   id: string;
@@ -19,6 +21,7 @@ export type PendingUpload = {
   progress: number;
   state: string;
   file: File;
+  reason?: string;
   xhr?: { abort: () => void };
 };
 
@@ -46,13 +49,19 @@ export function ComposeAttachments({
 }) {
   return (
     <div className="wm-compose-files">
+      {!!attachments.length && (
+        <p className="wm-compose-note">
+          {attachments.length === 1 ? "1 file" : attachments.length + " files"},{" "}
+          {sizeText(attachments.reduce((sum, f) => sum + f.bytes, 0))}
+        </p>
+      )}
       {attachments.map((f) => (
         <div key={f.id} className="wm-file">
           <span>
             <strong>{f.name}</strong>
-            <small>{formatBytes(f.bytes)}</small>
+            <small>{sizeText(f.bytes)}</small>
           </span>
-          <IconButton label={"remove " + f.name} onClick={() => onRemove(f)}>
+          <IconButton label={"Remove " + f.name} onClick={() => onRemove(f)}>
             <XIcon size={16} />
           </IconButton>
         </div>
@@ -61,13 +70,22 @@ export function ComposeAttachments({
         <div className="wm-file" key={u.id}>
           <span>
             <strong>{u.name}</strong>
-            <small>{u.state === "failed" ? "upload failed" : u.progress + "% uploaded"}</small>
+            <small role={u.state === "failed" ? "alert" : undefined}>
+              {u.state === "failed"
+                ? u.reason || "The file could not be added."
+                : u.progress + "% added"}
+            </small>
             {u.state === "uploading" && (
-              <progress value={u.progress} max={100} aria-label={"uploading " + u.name} />
+              <progress value={u.progress} max={100} aria-label={"Adding " + u.name} />
             )}
           </span>
-          {u.state === "failed" && <Button onClick={() => onRetry(u)}>retry</Button>}
-          <IconButton label={"cancel upload " + u.name} onClick={() => onCancel(u)}>
+          {u.state === "failed" && !fileProblem(u.file.size) && (
+            <Button onClick={() => onRetry(u)}>Try again</Button>
+          )}
+          <IconButton
+            label={(u.state === "failed" ? "Remove " : "Cancel adding ") + u.name}
+            onClick={() => onCancel(u)}
+          >
             <XIcon size={16} />
           </IconButton>
         </div>
@@ -90,42 +108,46 @@ export function FormattingToolbar({
   onLink: () => void;
 }) {
   return (
-    <div className="wm-compose-format" role="toolbar" aria-label="message formatting">
+    <div className="wm-compose-format" role="toolbar" aria-label="Text style">
       {!plain && (
         <>
           <IconButton
-            label="bold"
+            label="Bold"
             aria-pressed={formatting?.bold}
             onClick={() => editor?.chain().focus().toggleBold().run()}
           >
             <TextBIcon size={18} />
           </IconButton>
           <IconButton
-            label="italic"
+            label="Italic"
             aria-pressed={formatting?.italic}
             onClick={() => editor?.chain().focus().toggleItalic().run()}
           >
             <TextItalicIcon size={18} />
           </IconButton>
           <IconButton
-            label="bullet list"
+            label="Bullet list"
             aria-pressed={formatting?.list}
             onClick={() => editor?.chain().focus().toggleBulletList().run()}
           >
             <ListBulletsIcon size={18} />
           </IconButton>
-          <IconButton label="add link" aria-pressed={formatting?.link} onClick={() => onLink()}>
+          <IconButton
+            label={formatting?.link ? "Change link" : "Add link"}
+            aria-pressed={formatting?.link}
+            onClick={() => onLink()}
+          >
             <LinkIcon size={18} />
           </IconButton>
           <IconButton
-            label="undo typing"
+            label="Undo typing"
             disabled={!formatting?.undo}
             onClick={() => editor?.chain().focus().undo().run()}
           >
             <ArrowUUpLeftIcon size={17} />
           </IconButton>
           <IconButton
-            label="redo typing"
+            label="Redo typing"
             disabled={!formatting?.redo}
             onClick={() => editor?.chain().focus().redo().run()}
           >
@@ -136,7 +158,13 @@ export function FormattingToolbar({
       <span className="wm-save-status" aria-live="polite">
         {status === "saved" && <CheckIcon size={13} />}
         {status === "saving" && <CircleNotchIcon size={13} className="wm-spin" />}
-        {status}
+        {status === "saved"
+          ? "Saved"
+          : status === "saving"
+            ? "Saving…"
+            : status === "save failed"
+              ? "Could not save"
+              : "Not saved yet"}
       </span>
     </div>
   );

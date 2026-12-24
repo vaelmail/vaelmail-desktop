@@ -60,6 +60,10 @@ export function MailboxProvider({ children }: { children: ReactNode }) {
       useConnection.getState().setOnline(value);
     });
     const status = on("realtime:status", (value) => useConnection.getState().setStatus(value));
+    void status
+      .then(() => bridge.realtime.status())
+      .then((value) => useConnection.getState().setStatus(value))
+      .catch(() => undefined);
     return () => {
       void online.then((unlisten) => unlisten());
       void status.then((unlisten) => unlisten());
@@ -80,6 +84,10 @@ export function MailboxProvider({ children }: { children: ReactNode }) {
 function NativeEvents() {
   useNativeEvents();
   return null;
+}
+
+function localTimezone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 }
 
 function broadcast(mailboxId: string) {
@@ -159,7 +167,7 @@ function MailboxGate({ children }: { children: ReactNode }) {
     if (generation.current !== undefined && generation.current !== mailboxGeneration) {
       client.removeQueries({ predicate: (entry) => entry.queryKey[0] !== "bootstrap" });
       void bridge.recovery.clear();
-      toast.info("mailbox refreshed");
+      toast.info("Your mailbox was refreshed");
     }
     generation.current = mailboxGeneration;
   }, [mailboxId, mailboxGeneration, client]);
@@ -242,10 +250,16 @@ function MailboxGate({ children }: { children: ReactNode }) {
   if (query.isPending) return <BootScreen />;
   if (!data) {
     return (
-      <div className="vd-loading" role="alert">
-        <p>{query.error?.message ?? "could not load your mailbox."}</p>
-        <button type="button" className="v98-button" onClick={() => void query.refetch()}>
-          try again
+      <div className="vx-fault" role="alert">
+        <h2>Your mailbox didn’t load</h2>
+        <p>{query.error?.message ?? "We could not load your mailbox."}</p>
+        <button
+          type="button"
+          className="vx-button"
+          data-primary
+          onClick={() => void query.refetch()}
+        >
+          Try again
         </button>
       </div>
     );
@@ -255,6 +269,7 @@ function MailboxGate({ children }: { children: ReactNode }) {
     ...data,
     mailbox: {
       ...data.mailbox,
+      ...(data.mailbox.timezoneChosen === false ? { timezone: localTimezone() } : {}),
       settings: { ...data.mailbox.settings, ...settingsSave.values },
     },
   };
@@ -285,7 +300,7 @@ function MailboxGate({ children }: { children: ReactNode }) {
       };
       const draft = await request<Draft>("drafts", "POST", payload);
       openLocation({ appId: "compose", href: "/webmail/compose", instanceId: draft.id });
-      await refresh();
+      void refresh().catch(() => undefined);
     } catch (failure) {
       toast.error((failure as Error).message);
     }

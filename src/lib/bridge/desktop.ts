@@ -1,5 +1,7 @@
 import { call } from "./invoke";
 
+export type GraphicsMode = "auto" | "full" | "compatible";
+
 export type ProxyMode = "system" | "none" | "manual";
 
 export type DesktopSettings = {
@@ -11,6 +13,7 @@ export type DesktopSettings = {
   updates: { auto: boolean };
   cache: { enabled: boolean; encryptedMailboxes: boolean; maxThreads: number };
   proxy: { mode: ProxyMode; url: string };
+  graphics: GraphicsMode;
 };
 
 export type AppInfo = {
@@ -25,6 +28,7 @@ export type AppInfo = {
   mailHandler: boolean;
   updates: boolean;
   dataFolder: string | null;
+  graphics: "full" | "adjusted" | "compatible";
 };
 
 export type Mailto = {
@@ -48,7 +52,7 @@ export const desktop = {
   testNotification: () => call<void>("notification_test"),
   pauseNotifications: (minutes: number | null) => call<void>("notification_pause", { minutes }),
   focusMain: () => call<void>("focus_main"),
-  ready: () => call<void>("frontend_ready"),
+  ready: () => call<boolean>("frontend_ready"),
   takeMailto: () => call<Mailto[]>("mailto_take"),
   registerMailHandler: () => call<boolean>("mail_handler_register"),
   testConnection: () => call<{ ok: boolean; status: number | null }>("connection_test"),

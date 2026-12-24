@@ -152,7 +152,8 @@ pub async fn connection_test(state: State<'_, AppState>) -> Result<ConnectionTes
 #[tauri::command]
 pub fn frontend_ready(app: AppHandle, state: State<'_, AppState>) -> bool {
     log::info!("interface ready");
-    if !lifecycle::started_hidden() && !state.shown.swap(true, std::sync::atomic::Ordering::Relaxed)
+    if !lifecycle::stays_hidden(&app)
+        && !state.shown.swap(true, std::sync::atomic::Ordering::Relaxed)
     {
         lifecycle::show_main(&app);
     }

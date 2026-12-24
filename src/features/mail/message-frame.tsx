@@ -137,7 +137,8 @@ function FrameSession({
       published = id;
       if (cancelled) void bridge.desktop.frame.release(id);
       else if (native) setSource(frameUrl(id));
-      else void import("@/lib/bridge/mock").then((mock) => setSource(mock.mockFrame(id)));
+      else if (import.meta.env.DEV)
+        void import("@/lib/bridge/mock").then((mock) => setSource(mock.mockFrame(id)));
     });
     return () => {
       cancelled = true;
@@ -149,9 +150,11 @@ function FrameSession({
     <div className="wm-frame">
       {height > limit && (
         <div className="wm-long-message">
-          <span>{expanded ? "full message expanded" : "long message · more content below"}</span>
+          <span>
+            {expanded ? "Showing the whole message" : "Long message. There is more below."}
+          </span>
           <Button aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-            {expanded ? "collapse message" : "expand full message"}
+            {expanded ? "Show less" : "Show all of it"}
           </Button>
         </div>
       )}

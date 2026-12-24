@@ -1,4 +1,4 @@
-import { createContext, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { Menu } from "@base-ui/react/menu";
 import { Tooltip } from "@base-ui/react/tooltip";
@@ -6,7 +6,6 @@ import { CircleNotchIcon, EnvelopeSimpleIcon, XIcon } from "@phosphor-icons/reac
 import clsx from "clsx";
 import { useWindowCloseGuard } from "@/shell/close-guard";
 import { AppLink } from "@/shell/app-link";
-import { navigateWindow } from "@/shell/store";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   primary?: boolean;
@@ -93,7 +92,7 @@ export function Modal({
                 <Dialog.Description className="wm-muted">{description}</Dialog.Description>
               )}
             </div>
-            <Dialog.Close className="wm-icon" aria-label="close dialog">
+            <Dialog.Close className="wm-icon" aria-label="Close">
               <XIcon size={18} />
             </Dialog.Close>
           </div>
@@ -142,7 +141,7 @@ export function Dropdown({
                   disabled={item.disabled}
                   closeOnClick
                 >
-                  <span className="v98-filter-check" aria-hidden>
+                  <span className="wm-menu-tick" aria-hidden>
                     {item.checked ? "✓" : ""}
                   </span>
                   {item.label}
@@ -177,9 +176,7 @@ export function Empty({
 }) {
   return (
     <div className="wm-empty">
-      <div className="wm-empty-symbol">
-        <EnvelopeSimpleIcon size={28} weight="thin" />
-      </div>
+      <EnvelopeSimpleIcon size={30} weight="thin" aria-hidden />
       <h2>{title}</h2>
       {description && <p>{description}</p>}
       {children}
@@ -190,9 +187,9 @@ export function Empty({
 export function Failure({ error, retry }: { error: Error; retry: () => void }) {
   return (
     <div className="wm-empty" role="alert">
-      <h2>couldn&#39;t load this</h2>
+      <h2>This didn’t load</h2>
       <p>{error.message}</p>
-      <Button onClick={retry}>try again</Button>
+      <Button onClick={retry}>Try again</Button>
     </div>
   );
 }
@@ -221,11 +218,15 @@ export function Skeleton({ variant = "list" }: { variant?: "list" | "reader" | "
 export function Confirm({
   title,
   description,
+  confirm: confirmLabel,
+  danger = false,
   trigger,
   action,
 }: {
   title: string;
   description: string;
+  confirm: string;
+  danger?: boolean;
   trigger: (open: () => void) => ReactNode;
   action: () => Promise<unknown>;
 }) {
@@ -266,10 +267,10 @@ export function Confirm({
         )}
         <div className="wm-modal-actions">
           <Button disabled={busy} onClick={() => setOpen(false)}>
-            cancel
+            Cancel
           </Button>
-          <Button danger busy={busy} onClick={() => void confirm()}>
-            confirm
+          <Button danger={danger} primary={!danger} busy={busy} onClick={() => void confirm()}>
+            {confirmLabel}
           </Button>
         </div>
       </Modal>
@@ -278,30 +279,3 @@ export function Confirm({
 }
 
 export const MailLink = AppLink;
-
-export function navigateMail(destination: string, options?: { onCommitted?: () => void }) {
-  void navigateWindow("mail", destination).then(() => options?.onCommitted?.());
-}
-
-export function Sheet({
-  open,
-  onClose,
-  title,
-  children,
-  className,
-}: {
-  open: boolean;
-  onClose: () => void;
-  title: string;
-  children: ReactNode;
-  side?: boolean;
-  className?: string;
-}) {
-  return (
-    <Modal open={open} onClose={onClose} title={title} {...(className ? { className } : {})}>
-      {children}
-    </Modal>
-  );
-}
-
-export const OverlayClassContext = createContext<string | undefined>(undefined);

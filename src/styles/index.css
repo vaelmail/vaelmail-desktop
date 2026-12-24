@@ -1,4 +1,9 @@
-@import "./fonts.css";
-@import "./vael98/index.css";
-@import "./desktop-app.css";
+@import "./tokens.css";
+@import "./base.css";
+@import "./controls.css";
 @import "./shell.css";
+@import "./mail.css";
+@import "./compose.css";
+@import "./pages.css";
+@import "./account.css";
+@import "./signin.css";

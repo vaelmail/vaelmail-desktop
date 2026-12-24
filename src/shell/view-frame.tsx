@@ -30,12 +30,7 @@ export const ViewFrame = memo(function ViewFrame({
   const guards = useGuards(id);
   return (
     <WindowGuardContext.Provider value={guards}>
-      <section
-        className="vx-view v98-window-content"
-        hidden={!visible}
-        aria-label={label}
-        data-view={id}
-      >
+      <section className="vx-view" hidden={!visible} aria-label={label} data-view={id}>
         {children}
       </section>
     </WindowGuardContext.Provider>

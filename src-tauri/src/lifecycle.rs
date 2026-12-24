@@ -56,7 +56,7 @@ pub fn show_main(app: &AppHandle) {
 }
 
 pub fn show_soon(app: &AppHandle) {
-    if started_hidden() {
+    if stays_hidden(app) {
         return;
     }
     let app = app.clone();
@@ -129,8 +129,9 @@ pub fn on_window_event(window: &tauri::Window, event: &WindowEvent) {
     }
 }
 
-pub fn started_hidden() -> bool {
+pub fn stays_hidden(app: &AppHandle) -> bool {
     std::env::args().any(|argument| argument == "--hidden")
+        && app.state::<AppState>().settings().start_hidden
 }
 
 pub fn install_panic_log() {

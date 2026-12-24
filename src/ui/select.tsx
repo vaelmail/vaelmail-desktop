@@ -47,7 +47,7 @@ export function VaelSelect({
   onChange,
   onValueChange,
   className,
-  placeholder = "choose an option…",
+  placeholder = "Choose one…",
   name,
   required,
   disabled,

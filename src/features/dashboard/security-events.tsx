@@ -17,9 +17,7 @@ const dateTimeLabel = (value: string) =>
     minute: "2-digit",
     hourCycle: "h23",
     timeZone: "UTC",
-  })
-    .format(new Date(value))
-    .toLowerCase() + " utc";
+  }).format(new Date(value)) + " UTC";
 
 function text(value: unknown) {
   return typeof value === "string" && value.length <= 40 ? value : "";
@@ -30,24 +28,24 @@ function eventLabel(event: SecurityEvent) {
   switch (event.kind) {
     case "new_device_sign_in": {
       const device = [text(d.browser), text(d.os)].filter(Boolean).join(" on ");
-      const network = d.onion === true ? " over onion" : d.i2p === true ? " over i2p" : "";
-      return "new sign-in" + (device ? " from " + device : "") + network;
+      const network = d.onion === true ? " over Tor" : d.i2p === true ? " over I2P" : "";
+      return "New sign-in" + (device ? " from " + device : "") + network;
     }
     case "panic_lock":
-      return "panic lock: every session and app credential was revoked";
+      return "Everything was locked: all browsers signed out, all app passwords removed";
     case "session_revoked":
     case "revoke":
-      return "a session was signed out from a sign-in alert";
+      return "A browser was signed out from a sign-in alert";
     case "mailbox_encryption_enabled":
-      return "encrypted mailbox turned on";
+      return "Encrypted mailbox turned on";
     case "mailbox_key_changed":
-      return "mailbox key changed";
+      return "Mailbox key changed";
     case "mailbox_encryption_disabled":
       return d.cancelled === true
-        ? "encrypted mailbox cancelled while encrypting"
-        : "encrypted mailbox turned off";
+        ? "Encrypted mailbox cancelled before it finished"
+        : "Encrypted mailbox turned off";
     default:
-      return event.kind.replace(/[_-]+/g, " ");
+      return event.kind.replace(/[_-]+/g, " ").replace(/^./, (c) => c.toUpperCase());
   }
 }
 
@@ -60,23 +58,23 @@ export function SecurityEvents() {
   if (events.error instanceof ApiError && events.error.status === 404) return null;
   return (
     <AccountSection
-      title="recent security events"
+      title="Recent sign-ins and changes"
       id="setting-security-events"
-      description="new sign-ins and other security changes from the last 90 days. new devices also get an email alert."
+      description="The last 90 days. A sign-in from a new device also sends you an email."
     >
       {events.isPending && (
         <p className="da-muted" role="status">
-          loading security events…
+          Loading...
         </p>
       )}
       {events.error && (
         <>
-          <InlineError message="security events could not be loaded." />
-          <Button onClick={() => void events.refetch()}>retry</Button>
+          <InlineError message="We could not load this list." />
+          <Button onClick={() => void events.refetch()}>Try again</Button>
         </>
       )}
       {events.data && !events.data.length && (
-        <p className="da-empty-message">no security events yet.</p>
+        <p className="da-empty-message">Nothing yet. New sign-ins and changes show up here.</p>
       )}
       {!!events.data?.length && (
         <ul className="da-activity da-security-events">
@@ -100,18 +98,18 @@ export function PanicLock() {
   const id = useId();
   return (
     <AccountSection
-      title="panic lock"
+      title="Lock everything"
       id="setting-panic-lock"
-      description="if you think someone else is in your account, lock everything at once."
+      description="For when you think someone else is in your account."
       danger
     >
       <div className="da-setting-row">
         <div>
-          <h3>lock everything now</h3>
+          <h3>Lock everything now</h3>
           <p>
-            signs out every browser including this one, revokes all mail app credentials,
-            disconnects telegram and VaelMask, and locks your encrypted mailbox. you sign in again
-            with your account number.
+            Signs out every browser, this one too. Removes all app passwords. Disconnects Telegram
+            and VaelMask and locks your encrypted mailbox. Your account number stays the same. If
+            someone else may know it, replace it right after you sign in.
           </p>
         </div>
         {!confirming && (
@@ -126,7 +124,7 @@ export function PanicLock() {
             }}
           >
             <SirenIcon size={16} aria-hidden />
-            panic lock
+            Lock everything
           </Button>
         )}
       </div>
@@ -135,7 +133,7 @@ export function PanicLock() {
           className="da-panic-confirm"
           id={id + "-confirm"}
           role="group"
-          aria-label="confirm panic lock"
+          aria-label="Confirm locking everything"
         >
           <label className="da-checkbox">
             <input
@@ -145,13 +143,12 @@ export function PanicLock() {
               onChange={(e) => setUnderstood(e.target.checked)}
               autoFocus
             />
-            i understand that every session, including this one, is signed out and every app
-            credential stops working
+            I understand that I will be signed out and my mail apps will stop working
           </label>
           <InlineError message={error} />
           <div className="da-inline-actions">
             <Button disabled={busy} onClick={() => setConfirming(false)}>
-              cancel
+              Cancel
             </Button>
             <Button
               danger
@@ -169,13 +166,13 @@ export function PanicLock() {
                     setBusy(false);
                     setError(
                       (e as Error).message ||
-                        "the panic lock did not complete. try again, or sign out and rotate your account number.",
+                        "Locking did not finish. Try again, or replace your account number.",
                     );
                   }
                 })();
               }}
             >
-              lock everything now
+              Lock everything now
             </Button>
           </div>
         </div>

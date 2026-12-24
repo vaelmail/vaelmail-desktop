@@ -10,10 +10,13 @@ import {
 import { toast } from "sonner";
 import { WorkspaceLink } from "@/shell/app-link";
 import type { Alias } from "@/lib/mail/types";
-import { aliasSendingNote } from "@/lib/mail-domains";
+import { aliasSendingSentence } from "@/lib/domain-copy";
 import { useMail } from "@/features/mailbox/context";
+import { aliasSummary, sendersOf } from "@/lib/mail/alias-senders";
+import { useAliasSenders } from "./alias-watch";
+import { closingText } from "./closing-time";
 import { ResourceForm } from "./alias-shared";
-import { Button, Confirm, Dropdown, Empty, IconButton, MailLink, Modal } from "@/ui/controls";
+import { Button, Dropdown, Empty, IconButton, MailLink, Modal } from "@/ui/controls";
 
 export function AliasesPanel({ embedded = false }: { embedded?: boolean }) {
   const { data, request, refresh } = useMail();
@@ -21,23 +24,42 @@ export function AliasesPanel({ embedded = false }: { embedded?: boolean }) {
   const [status, setStatus] = useState("all");
   const [edit, setEdit] = useState<Alias | "new" | null>(null);
   const [pause, setPause] = useState<Alias | null>(null);
+  const [remove, setRemove] = useState<Alias | null>(null);
+  const [removeError, setRemoveError] = useState("");
   const [discard, setDiscard] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [before, setBefore] = useState<ReadonlySet<string> | null>(null);
   const dirty = useRef(false);
   const aliases = data.resources.aliases;
+  const senders = useAliasSenders();
+  const fresh = before ? aliases.find((a) => !before.has(a.id)) : undefined;
   const rows = aliases
     .filter(
       (a) =>
         `${a.address} ${a.description}`.toLowerCase().includes(query.toLowerCase()) &&
         (status === "all" || a.enabled === (status === "active")),
     )
-    .sort((a, b) => a.order - b.order);
+    .sort((a, b) => b.order - a.order);
+  const paused = aliases.filter((a) => !a.enabled).length;
+  const chosen = aliases.filter((a) => !a.generated).length;
+  const made = aliases.length - chosen;
+  const servicesUsing = (id: string) =>
+    data.resources.services
+      .filter((s) => s.aliasIds.includes(id))
+      .map((s) => s.name)
+      .join(", ");
+  const create = () => {
+    setBefore(new Set(aliases.map((a) => a.id)));
+    setQuery("");
+    setStatus("all");
+    setEdit("new");
+  };
   const copy = async (value: string) => {
     try {
       await navigator.clipboard.writeText(value);
-      toast.success("address copied");
+      toast.success("Address copied");
     } catch {
-      toast.error("clipboard unavailable; select the address to copy it");
+      toast.error("We could not copy it. Select the address and copy it yourself.");
     }
   };
   const close = () => {
@@ -50,6 +72,7 @@ export function AliasesPanel({ embedded = false }: { embedded?: boolean }) {
       await request(`aliases/${alias.id}`, "PATCH", {
         ...alias,
         enabled: !alias.enabled,
+        closesAt: null,
       });
       await refresh();
       setPause(null);
@@ -59,145 +82,196 @@ export function AliasesPanel({ embedded = false }: { embedded?: boolean }) {
       setBusy(false);
     }
   };
+  const erase = async (alias: Alias) => {
+    setBusy(true);
+    setRemoveError("");
+    try {
+      await request(`aliases/${alias.id}`, "DELETE");
+      await refresh();
+      setRemove(null);
+    } catch (e) {
+      setRemoveError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
   const Heading = embedded ? "h2" : "h1";
   return (
     <section className={`wm-aliases ${embedded ? "wm-resource-embedded" : "wm-resource-page"}`}>
       <div className="wm-page-heading">
         <div>
-          <Heading>aliases</Heading>
-          <p className="wm-muted">Different addresses. One private inbox.</p>
+          <Heading>Aliases</Heading>
+          <p className="wm-muted">Extra addresses. Everything arrives in one inbox.</p>
         </div>
-        <Button primary onClick={() => setEdit("new")}>
+        <Button primary onClick={create}>
           <PlusIcon size={16} />
-          create alias
+          New address
         </Button>
       </div>
       {!embedded && (
         <div className="wm-alias-primary">
-          <span className="wm-muted">main address</span>
+          <span className="wm-muted">Main address</span>
           <code translate="no">{data.mailbox.address}</code>
-          <IconButton label="copy main address" onClick={() => void copy(data.mailbox.address)}>
+          <IconButton label="Copy main address" onClick={() => void copy(data.mailbox.address)}>
             <CopyIcon size={17} />
           </IconButton>
         </div>
       )}
       <div className="wm-alias-allowance">
         <span>
-          custom{" "}
+          Names you chose{" "}
           <strong>
-            {aliases.filter((a) => !a.generated).length} / {data.capabilities.customAliases}
+            {chosen} of {data.capabilities.customAliases}
           </strong>
         </span>
         <span>
-          random{" "}
+          Made for you{" "}
           <strong>
-            {aliases.filter((a) => a.generated).length} /{" "}
-            {data.mailbox.plan === "plus" ? "unlimited" : data.capabilities.generatedAliases}
+            {made}
+            {data.mailbox.plan === "free" && ` of ${data.capabilities.generatedAliases}`}
           </strong>
         </span>
-        <small>{aliasSendingNote}</small>
+        <small>{aliasSendingSentence}</small>
         {data.mailbox.plan === "free" && (
-          <WorkspaceLink
-            href="/dashboard/billing"
-            style={{ marginLeft: "auto", fontSize: "11px", color: "var(--w-accent)" }}
-          >
-            need more? get plus ↗
+          <WorkspaceLink href="/dashboard/billing" className="wm-alias-plus">
+            Get Plus for more addresses
           </WorkspaceLink>
         )}
       </div>
-      <div className="wm-alias-filters">
-        <label>
-          <MagnifyingGlassIcon size={17} />
-          <input
-            aria-label="search aliases"
-            placeholder="find an address or description"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </label>
-        <div role="group" aria-label="filter aliases">
-          {["all", "active", "paused"].map((value) => (
-            <button
-              type="button"
-              key={value}
-              aria-pressed={status === value}
-              onClick={() => setStatus(value)}
-            >
-              {value}
-            </button>
-          ))}
+      {aliases.length > 0 && (
+        <div className="wm-alias-filters">
+          <label>
+            <MagnifyingGlassIcon size={17} />
+            <input
+              aria-label="Search aliases"
+              placeholder="Find an address or note"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </label>
+          <div role="group" aria-label="Show">
+            {[
+              ["all", "All"],
+              ["active", "Active"],
+              ["paused", paused ? `Paused (${paused})` : "Paused"],
+            ].map(([value = "", label]) => (
+              <button
+                type="button"
+                key={value}
+                aria-pressed={status === value}
+                onClick={() => setStatus(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
       {!rows.length ? (
         <Empty
-          title={aliases.length ? "no matching aliases" : "an address for every part of your life"}
+          title={aliases.length ? "No matching addresses" : "No extra addresses yet"}
           description={
             aliases.length
-              ? "try another search or status."
-              : "create a random address for a service, or choose a name of your own."
+              ? "Try another word, or show all addresses."
+              : "Give each shop or website its own address. You can turn it off later."
           }
-        />
+        >
+          {aliases.length ? (
+            <Button
+              onClick={() => {
+                setQuery("");
+                setStatus("all");
+              }}
+            >
+              Show all
+            </Button>
+          ) : (
+            <Button primary onClick={create}>
+              Make my first address
+            </Button>
+          )}
+        </Empty>
       ) : (
         <div className="wm-alias-list">
           {rows.map((alias) => (
-            <div className="wm-alias-row" key={alias.id}>
+            <div
+              className="wm-alias-row"
+              key={alias.id}
+              data-paused={!alias.enabled}
+              data-fresh={fresh?.id === alias.id}
+            >
               <span className="wm-alias-mark">
                 <TagIcon size={20} />
               </span>
               <div className="wm-alias-details">
                 <code translate="no">{alias.address}</code>
-                <p>{alias.description || (alias.generated ? "random alias" : "custom alias")}</p>
-              </div>
-              <span className={`wm-badge ${alias.enabled ? "enabled" : ""}`}>
-                {alias.enabled ? "active" : "paused"}
-              </span>
-              <IconButton label={`copy ${alias.address}`} onClick={() => void copy(alias.address)}>
-                <CopyIcon size={17} />
-              </IconButton>
-              <MailLink
-                className="wm-icon"
-                href={`/webmail/aliases/${alias.id}`}
-                aria-label={`view mail for ${alias.address}`}
-              >
-                <EnvelopeIcon size={18} />
-              </MailLink>
-              <Dropdown
-                label={`options for ${alias.address}`}
-                items={[
-                  { label: "edit", action: () => setEdit(alias) },
-                  {
-                    label: alias.enabled ? "pause receiving" : "resume receiving",
-                    action: () => {
-                      if (alias.enabled) setPause(alias);
-                      else void update(alias);
-                    },
-                  },
-                ]}
-              >
-                <DotsThreeIcon size={21} />
-              </Dropdown>
-              <Confirm
-                title="remove this alias?"
-                description={
-                  alias.generated
-                    ? "this random address is permanently retired. existing messages are kept."
-                    : "this custom address stops receiving and may become available to others after its reservation period. existing messages are kept."
-                }
-                trigger={(open) => (
-                  <IconButton label={`remove ${alias.address}`} onClick={open}>
-                    ×
-                  </IconButton>
+                <p>
+                  {alias.description || (alias.generated ? "Made for you" : "A name you chose")}
+                </p>
+                {senders && (
+                  <p className="wm-alias-who">{aliasSummary(sendersOf(senders, alias.address))}</p>
                 )}
-                action={async () => {
-                  await request(`aliases/${alias.id}`, "DELETE");
-                  await refresh();
-                }}
-              />
+                {alias.closesAt && <p className="wm-alias-closes">{closingText(alias)}</p>}
+              </div>
+              <span className={`wm-badge ${alias.enabled ? "enabled" : "paused"}`}>
+                {alias.enabled ? "Active" : "Paused, mail is refused"}
+              </span>
+              <div className="wm-alias-actions">
+                <Button
+                  aria-label={`Copy ${alias.address}`}
+                  onClick={() => void copy(alias.address)}
+                >
+                  <CopyIcon size={16} aria-hidden />
+                  Copy
+                </Button>
+                <MailLink
+                  className="wm-button"
+                  href={`/webmail/aliases/${alias.id}`}
+                  aria-label={`Mail for ${alias.address}`}
+                >
+                  <EnvelopeIcon size={16} aria-hidden />
+                  Mail
+                </MailLink>
+                <Dropdown
+                  label={`More for ${alias.address}`}
+                  items={[
+                    {
+                      label: "Edit note and time",
+                      action: () => {
+                        setBefore(null);
+                        setEdit(alias);
+                      },
+                    },
+                    {
+                      label: alias.enabled ? "Stop mail for now" : "Receive mail again",
+                      action: () => {
+                        if (alias.enabled) setPause(alias);
+                        else void update(alias);
+                      },
+                    },
+                    {
+                      label: "Remove address",
+                      danger: true,
+                      action: () => {
+                        setRemoveError("");
+                        setRemove(alias);
+                      },
+                    },
+                  ]}
+                >
+                  <DotsThreeIcon size={21} />
+                </Dropdown>
+              </div>
+              {fresh?.id === alias.id && (
+                <p className="wm-alias-new" role="status">
+                  Your new address is ready. Press Copy to use it.
+                </p>
+              )}
             </div>
           ))}
         </div>
       )}
-      <Modal open={!!edit} onClose={close} title={edit === "new" ? "create alias" : "edit alias"}>
+      <Modal open={!!edit} onClose={close} title={edit === "new" ? "New address" : "Edit address"}>
         {edit && (
           <ResourceForm
             key={edit === "new" ? "new" : edit.id}
@@ -214,39 +288,76 @@ export function AliasesPanel({ embedded = false }: { embedded?: boolean }) {
           />
         )}
       </Modal>
-      <Modal open={discard} onClose={() => setDiscard(false)} title="discard these changes?">
-        <p>your unsaved alias changes will be lost.</p>
-        <Button onClick={() => setDiscard(false)}>keep editing</Button>
-        <Button
-          onClick={() => {
-            dirty.current = false;
-            setDiscard(false);
-            setEdit(null);
-          }}
-        >
-          discard changes
-        </Button>
+      <Modal
+        open={discard}
+        onClose={() => setDiscard(false)}
+        title="Leave without saving?"
+        description="What you typed will be lost."
+      >
+        <div className="wm-modal-actions">
+          <Button onClick={() => setDiscard(false)}>Keep editing</Button>
+          <Button
+            onClick={() => {
+              dirty.current = false;
+              setDiscard(false);
+              setEdit(null);
+            }}
+          >
+            Leave
+          </Button>
+        </div>
       </Modal>
       <Modal
         open={!!pause}
         onClose={() => {
           if (!busy) setPause(null);
         }}
-        title="pause receiving?"
-        description="new mail to this address will be rejected. existing messages are kept."
+        title={`Stop mail to ${pause?.address ?? "this address"}?`}
+        description="New mail will be sent back to the sender. Old mail stays."
       >
         {pause && (
           <>
-            <p className="wm-muted">
-              {data.resources.services
-                .filter((s) => s.aliasIds.includes(pause.id))
-                .map((s) => s.name)
-                .join(", ") || "all services using this address"}{" "}
-              will be affected.
-            </p>
-            <Button busy={busy} onClick={() => void update(pause)}>
-              pause alias
-            </Button>
+            {servicesUsing(pause.id) && (
+              <p className="wm-muted">These services use it: {servicesUsing(pause.id)}.</p>
+            )}
+            <div className="wm-modal-actions">
+              <Button disabled={busy} onClick={() => setPause(null)}>
+                Cancel
+              </Button>
+              <Button primary busy={busy} onClick={() => void update(pause)}>
+                Stop mail
+              </Button>
+            </div>
+          </>
+        )}
+      </Modal>
+      <Modal
+        open={!!remove}
+        onClose={() => {
+          if (!busy) setRemove(null);
+        }}
+        title={`Remove ${remove?.address ?? "this address"}?`}
+        description={
+          remove?.generated
+            ? "Mail to it stops for good. Old mail stays."
+            : "Mail to it stops. For 24 hours only you can take it back, then anyone can. Old mail stays."
+        }
+      >
+        {remove && (
+          <>
+            {removeError && (
+              <p className="wm-field-error" role="alert">
+                {removeError}
+              </p>
+            )}
+            <div className="wm-modal-actions">
+              <Button disabled={busy} onClick={() => setRemove(null)}>
+                Cancel
+              </Button>
+              <Button danger busy={busy} onClick={() => void erase(remove)}>
+                Remove address
+              </Button>
+            </div>
           </>
         )}
       </Modal>

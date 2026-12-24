@@ -17,7 +17,7 @@ const atList = (domains: readonly string[]) => {
   return at.length < 2 ? at.join("") : at.slice(0, -1).join(", ") + " and " + at[at.length - 1];
 };
 export const receiveOnlyAliasDomains = aliasDomains.filter((d) => !isSendingDomain(d));
-export const aliasSendingNote = `aliases on ${atList(sendingDomains)} can send on plus: pick one as from when writing. ${atList(receiveOnlyAliasDomains)} aliases are receive-only.`;
+export const aliasSendingNote = `On Plus, active aliases on ${atList(aliasDomains.filter(isSendingDomain))} can also send: pick one under From when you write. Aliases on ${atList(receiveOnlyAliasDomains)} only receive.`;
 
 export const isSignupDomain = (value: unknown): value is SignupDomain =>
   typeof value === "string" && (signupDomains as readonly string[]).includes(value);
