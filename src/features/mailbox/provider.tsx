@@ -16,6 +16,7 @@ import { onMailboxLock } from "@/lib/encryption/lock-state";
 import { useTheme } from "@/lib/theme";
 import { SettingsWriter, type SaveSnapshot } from "@/lib/mail/settings-writer";
 import type { Bootstrap, Draft, Settings } from "@/lib/mail/types";
+import { useWorkspace } from "@/features/mail/workspace";
 import { openLocation, useDesktop } from "@/shell/store";
 import { useActivityPing } from "./activity";
 import { MailContext } from "./context";
@@ -275,12 +276,7 @@ function MailboxGate({ children }: { children: ReactNode }) {
       <div className="vx-fault" role="alert">
         <h2>Your mailbox didn’t load</h2>
         <p>{query.error?.message ?? "We could not load your mailbox."}</p>
-        <button
-          type="button"
-          className="vx-button"
-          data-primary
-          onClick={() => void query.refetch()}
-        >
+        <button type="button" className="wm-button primary" onClick={() => void query.refetch()}>
           Try again
         </button>
       </div>
@@ -321,7 +317,7 @@ function MailboxGate({ children }: { children: ReactNode }) {
         ...initial,
       };
       const draft = await request<Draft>("drafts", "POST", payload);
-      openLocation({ appId: "compose", href: "/webmail/compose", instanceId: draft.id });
+      useWorkspace.getState().openDraft(draft.id, initial?.threadId);
       void refresh().catch(() => undefined);
     } catch (failure) {
       toast.error((failure as Error).message);

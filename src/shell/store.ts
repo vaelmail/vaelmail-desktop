@@ -39,7 +39,8 @@ export async function openHref(href: string, background = false): Promise<void> 
   dispatch({ type: "open", location, background });
 }
 
-export async function navigateWindow(id: string, href: string): Promise<void> {
+export async function navigateWindow(id: string, wanted: string): Promise<void> {
+  const href = resolveApplication(wanted)?.href ?? wanted;
   const target = useDesktop.getState().windows.find((window) => window.id === id);
   if (!target || target.href === href) return;
   await runNavigationGuards(id);

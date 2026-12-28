@@ -1,17 +1,17 @@
-import { format, startOfWeek } from "date-fns";
+import { format } from "date-fns";
 import { TZDate } from "@date-fns/tz";
 export function mailDate(value: string, pattern: string, timezone: string) {
   return format(new TZDate(value, timezone), pattern);
 }
 
-export function mailPeriod(value: string, timezone: string, now = new Date()) {
+export function rowDate(value: string, timezone: string, now = new Date()) {
   const date = new TZDate(value, timezone),
     today = new TZDate(now, timezone);
-  if (!Number.isFinite(date.getTime())) return "Older";
-  if (format(date, "yyyy-MM-dd") === format(today, "yyyy-MM-dd")) return "Today";
-  if (date >= startOfWeek(today, { weekStartsOn: 1 })) return "This Week";
-  if (format(date, "yyyy-MM") === format(today, "yyyy-MM")) return "This Month";
-  return "Older";
+  if (!Number.isFinite(date.getTime())) return "";
+  if (format(date, "yyyy-MM-dd") === format(today, "yyyy-MM-dd")) return format(date, "HH:mm");
+  const age = today.getTime() - date.getTime();
+  if (age > 0 && age < 6 * 86_400_000) return format(date, "EEE HH:mm");
+  return format(date, format(date, "yyyy") === format(today, "yyyy") ? "d MMM" : "d MMM yyyy");
 }
 
 export type TimeChoice = { label: string; at: Date };

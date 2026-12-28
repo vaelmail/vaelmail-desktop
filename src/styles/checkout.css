@@ -1,0 +1,253 @@
+.co {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  outline: none;
+}
+
+.co-choose {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.co-choose > * {
+  width: 100%;
+}
+
+.co legend,
+.co-head h2 {
+  margin-bottom: 8px;
+  font-size: var(--text-14);
+  font-weight: 600;
+}
+
+.co :is(.co-terms, .co-ways) label {
+  display: grid;
+  align-items: center;
+  gap: 0 12px;
+  min-height: var(--control);
+  padding: 4px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.co-terms label {
+  grid-template-columns: 1rem minmax(0, 1fr) 7rem 9rem;
+}
+
+.co-terms small {
+  color: var(--second);
+}
+
+.co-ways label {
+  grid-template-columns: 1rem 10rem minmax(0, 1fr) auto;
+}
+
+.co-ways strong,
+.co-ways b,
+.co-terms b,
+.co-coin strong {
+  font-weight: 400;
+}
+
+.co-ways label > span {
+  color: var(--second);
+}
+
+.co-coin-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 4px;
+}
+
+.co-coin {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 2.5rem;
+  padding: 4px 8px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  text-align: left;
+}
+
+.co-coin:hover {
+  background: var(--hover);
+}
+
+.co-coin:has(:checked) {
+  border-color: var(--edge);
+  background: var(--pressed);
+}
+
+.co-coin small {
+  margin-left: 8px;
+  color: var(--second);
+}
+
+.co-more {
+  justify-content: center;
+}
+
+.co-networks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.co-networks > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+}
+
+.co-networks label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--row);
+}
+
+.co-networks small {
+  color: var(--second);
+}
+
+.co-coins > .wm-help {
+  margin-top: 8px;
+}
+
+.co-go {
+  width: fit-content !important;
+}
+
+.co-sum {
+  display: flex;
+  gap: 16px;
+}
+
+.co-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.co-head h2 {
+  margin: 0;
+}
+
+.co-clock[data-soon] {
+  color: var(--caution);
+}
+
+.co-progress {
+  display: flex;
+  gap: 24px;
+  color: var(--second);
+  list-style: decimal inside;
+}
+
+.co-progress [aria-current] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.co-send,
+.co-stars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+
+.co-send dl {
+  display: flex;
+  flex: 1 1 20rem;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.co-send dt {
+  color: var(--second);
+}
+
+.co-send [data-must] dt {
+  color: var(--caution);
+}
+
+.co-send dd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.co-amount {
+  font-size: var(--text-20);
+}
+
+.co-code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.co-network-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.co figure {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 13rem;
+}
+
+.co figure img {
+  padding: 8px;
+  background: #fff;
+}
+
+.co figcaption {
+  color: var(--second);
+  font-size: var(--text-12);
+}
+
+.co-stars > div {
+  flex: 1 1 20rem;
+}
+
+.co-stars ol {
+  margin-bottom: 16px;
+  padding-left: 16px;
+  list-style: decimal;
+}
+
+.co-stars li {
+  padding: 4px 0;
+}
+
+.co-status {
+  color: var(--second);
+}
+
+.co-foot,
+.co-ask,
+.co-result {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.co-ask > div {
+  display: flex;
+  gap: 8px;
+}
+
+.co-result[data-tone="bad"] h2 {
+  color: var(--warn);
+}

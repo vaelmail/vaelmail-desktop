@@ -1,9 +1,13 @@
 @import "./tokens.css";
 @import "./base.css";
 @import "./controls.css";
-@import "./shell.css";
-@import "./mail.css";
+@import "./dialogs.css";
+@import "./window.css";
+@import "./list.css";
+@import "./reader.css";
 @import "./compose.css";
-@import "./pages.css";
-@import "./account.css";
+@import "./tables.css";
+@import "./settings.css";
+@import "./checkout.css";
 @import "./signin.css";
+@import "./print.css";

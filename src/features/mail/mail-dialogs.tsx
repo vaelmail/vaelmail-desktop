@@ -10,7 +10,6 @@ import type { MailAction } from "@/lib/mail/types";
 import { Button, Modal } from "@/ui/controls";
 import { useMail } from "@/features/mailbox/context";
 import { localInputValue, mailDate, snoozeChoices } from "@/lib/mail/date";
-import { ShortcutHelp } from "./shortcut-help";
 export type ActionModalKind = "move" | "label" | "snooze" | "delete";
 export type JobModalState = {
   draftId: string;
@@ -103,44 +102,6 @@ export function AdvancedSearchModal({
     </Modal>
   );
 }
-export function ShortcutsModal({
-  open,
-  onClose,
-  go,
-}: {
-  open: boolean;
-  onClose: () => void;
-  go: (destination: string) => void;
-}) {
-  const { data } = useMail();
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title="Keyboard shortcuts"
-      description={
-        data.mailbox.settings.shortcuts
-          ? "Single keys do nothing while you type."
-          : "Single-key shortcuts are turned off in Settings."
-      }
-    >
-      <ShortcutHelp />
-      <div className="wm-modal-actions">
-        <Button
-          onClick={() => {
-            onClose();
-            go("settings/shortcuts");
-          }}
-        >
-          Shortcut settings
-        </Button>
-        <Button primary onClick={onClose}>
-          Done
-        </Button>
-      </div>
-    </Modal>
-  );
-}
 export function ActionModal({
   kind,
   onClose,
@@ -185,7 +146,7 @@ export function ActionModal({
           <Button
             onClick={() => {
               onClose();
-              go("settings/organization");
+              go("settings/mail?control=setting-folders");
             }}
           >
             Folders and labels

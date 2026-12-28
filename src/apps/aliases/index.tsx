@@ -1,9 +1,9 @@
-import { ResourcesPanel } from "@/features/mail/resources";
+import { Addresses } from "@/features/addresses/addresses";
 
-export default function AliasesApp() {
+export default function AddressesApp() {
   return (
-    <div className="wm vx-page">
-      <ResourcesPanel collection="aliases" />
+    <div className="wm">
+      <Addresses />
     </div>
   );
 }

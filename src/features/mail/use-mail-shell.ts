@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { openPalette } from "@/shell/palette";
 import {
   mutatingCommands,
   type createShortcutMatcher,
@@ -44,7 +43,7 @@ export function useMailKeyboard(options: {
   active: boolean;
   shortcutsEnabled: boolean;
   matcher: ReturnType<typeof createShortcutMatcher>;
-  run: (command: ShortcutCommand) => void;
+  run: (command: ShortcutCommand, extend: boolean) => void;
 }) {
   const latest = useRef(options);
   useEffect(() => {
@@ -58,15 +57,20 @@ export function useMailKeyboard(options: {
       const editable = target?.closest(
         "input:not([type=checkbox]):not([type=radio]),textarea,select,[role=combobox],[contenteditable=true]",
       );
-      if ((event.metaKey || event.ctrlKey) && event.key === "k") {
+      const elsewhere = target?.closest(
+        ".wm-dialog,.vx-draft,.vx-launcher,.vx-popover,.vx-splitter,[role=menu],[role=menubar],[role=listbox]",
+      );
+      if ((event.metaKey || event.ctrlKey) && event.key === "a" && !editable && !elsewhere) {
+        if (target?.closest(".wm-reader") || event.shiftKey || event.altKey) return;
         event.preventDefault();
-        openPalette();
+        run("selectAll", false);
         return;
       }
+      const plain = event.key.startsWith("Arrow") || event.key === "Delete";
       if (
         editable ||
-        target?.closest(".wm-dialog,.wm-drawer,.wm-compose") ||
-        !shortcutsEnabled ||
+        elsewhere ||
+        (!shortcutsEnabled && !plain) ||
         event.metaKey ||
         event.ctrlKey ||
         event.altKey ||
@@ -80,7 +84,7 @@ export function useMailKeyboard(options: {
       event.preventDefault();
       if (command === "pending") return;
       if (event.repeat && mutatingCommands.has(command)) return;
-      run(command);
+      run(command, event.shiftKey);
     };
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);

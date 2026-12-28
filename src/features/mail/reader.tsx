@@ -1,92 +1,65 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import dynamic from "@/ui/dynamic";
 import { useQuery } from "@tanstack/react-query";
-import { useNextTheme as useTheme } from "@/lib/theme";
-import { mailDate } from "@/lib/mail/date";
-import { replySubject } from "@/lib/mail/reply-subject";
-import { toast } from "sonner";
-import {
-  ArrowLeftIcon,
-  ArrowBendUpLeftIcon,
-  ArrowBendUpRightIcon,
-  ArchiveIcon,
-  ClockIcon,
-  DotsThreeIcon,
-  DownloadSimpleIcon,
-  StarIcon,
-  TrashIcon,
-  UsersIcon,
-} from "@phosphor-icons/react";
-import { ApiError, download } from "@/lib/mail/client";
-import { isMailboxLockedFailure, openUnlockPrompt } from "@/lib/encryption/lock-state";
-import { type Attachment, type MailAction, type Message, type Recipient } from "@/lib/mail/types";
 import { useMail } from "@/features/mailbox/context";
-import { mailScope, threadOptions } from "@/lib/mail/queries";
-import { SenderIcon } from "./sender-icon";
-import { FileIcon } from "./file-icon";
-import { AuthenticityBadge } from "./authenticity";
-import { SecondSender } from "./alias-watch";
-import { MessageContent } from "./message-content";
+import { isMailboxLockedFailure, openUnlockPrompt } from "@/lib/encryption/lock-state";
 import { detectPgp } from "@/lib/encryption/pgp-mime";
-import { CodeCopy } from "./code-copy";
-import { Button, Dropdown, Empty, Failure, IconButton, Modal, Skeleton } from "@/ui/controls";
-import { bridge } from "@/lib/bridge";
+import { ApiError } from "@/lib/mail/client";
+import { mailDate } from "@/lib/mail/date";
+import { mailScope, threadOptions } from "@/lib/mail/queries";
+import { replySubject } from "@/lib/mail/reply-subject";
+import type { Alias, Attachment, MailAction, Message, Recipient } from "@/lib/mail/types";
+import { useReaderView } from "@/shell/mail-controls";
+import { Button, Empty, Failure, Loading } from "@/ui/controls";
+import { loadError } from "./mail-text";
+import { PauseAddress } from "./pause-address";
+import { BlockSender, FilePreview, MessageDetails } from "./reader-dialogs";
+import { ReaderMessage, saveMessage, type ReplyMode } from "./reader-message";
 
-const attachmentPath = (id: string) => "/api/webmail/attachments/" + id;
-
-function stageAttachment(id: string, name: string) {
-  void bridge.files.stageAttachment(attachmentPath(id), name).catch(() => undefined);
-}
-
-function dragAttachment(id: string, name: string) {
-  void bridge.files.dragAttachment(attachmentPath(id), name).catch(() => {
-    toast.error("We could not drag this file. Use Download instead.");
-  });
-}
-import { loadError, sizeText } from "./mail-text";
-const AttachmentPreview = dynamic(
-  () => import("./attachment-preview").then((m) => m.AttachmentPreview),
-  { ssr: false, loading: () => <p role="status">Opening the file…</p> },
-);
-const PgpMessage = dynamic(() => import("./pgp-message").then((m) => m.PgpMessage), {
-  ssr: false,
-  loading: () => <p role="status">Opening the locked message…</p>,
-});
 export type ReaderCommands = {
   reply: () => void;
   replyAll: () => void;
   forward: () => void;
+  block: () => void;
+  details: () => void;
+  saveFile: () => void;
+  pause: () => void;
+  address: string | null;
+  starred: boolean;
 };
+
 export function Reader({
   id,
   back,
+  backLabel,
   action,
-  organize,
   onCommands,
   active = true,
 }: {
   id: string;
-  back: () => void;
+  back?: () => void;
+  backLabel: string;
   action: (type: MailAction["type"], value?: string, ids?: string[]) => Promise<void>;
-  organize: (type: "move" | "label" | "snooze" | "delete") => void;
   onCommands?: (commands: ReaderCommands | null) => void;
   active?: boolean;
 }) {
-  const { resolvedTheme } = useTheme();
   const { data, request, compose, refresh } = useMail(),
-    [headers, setHeaders] = useState<Message | null>(null),
+    [details, setDetails] = useState<Message | null>(null),
     [expanded, setExpanded] = useState<string[]>([]),
     [preview, setPreview] = useState<Attachment | null>(null),
     [blocking, setBlocking] = useState(""),
-    [blockBusy, setBlockBusy] = useState(false);
+    [pausing, setPausing] = useState<Alias | null>(null);
+  const { mailbox, resources } = data;
   const q = useQuery({
-    ...threadOptions(mailScope(data.mailbox.id, data.mailbox.generation), id),
+    ...threadOptions(mailScope(mailbox.id, mailbox.generation), id),
     enabled: active,
   });
+
+  useEffect(() => useReaderView.setState({ thread: id, plain: false }), [id]);
+
   const marked = useRef(new Set<string>());
   useEffect(() => {
     const messages = q.data?.messages;
-    if (!active || !messages || !data.mailbox.settings.markRead) return;
+    if (!active || !messages || !mailbox.settings.markRead) return;
     const fresh = messages.filter(
       (m) => m.direction === "incoming" && !m.read && !marked.current.has(m.id),
     );
@@ -97,13 +70,14 @@ export function Reader({
       .catch(() => {
         for (const m of fresh) marked.current.delete(m.id);
       });
-  }, [q.data, id, data.mailbox.settings.markRead, request, refresh, active]);
+  }, [q.data, id, mailbox.settings.markRead, request, refresh, active]);
+
   const reply = useCallback(
-    (message: Message, mode: "reply" | "all" | "forward") => {
+    (message: Message, mode: ReplyMode) => {
       const own = new Set([
-        data.mailbox.address,
-        ...data.resources.identities.map((i) => i.email),
-        ...data.resources.aliases.map((a) => a.address),
+        mailbox.address,
+        ...resources.identities.map((i) => i.email),
+        ...resources.aliases.map((a) => a.address),
       ]);
       const recipients =
         mode === "forward"
@@ -123,9 +97,9 @@ export function Reader({
       const identity =
         (mode === "forward"
           ? undefined
-          : data.resources.identities.find((i) => addressed.has(i.email.toLowerCase()))) ||
-        data.resources.identities.find((i) => i.id === data.mailbox.settings.defaultIdentity) ||
-        data.resources.identities[0];
+          : resources.identities.find((i) => addressed.has(i.email.toLowerCase()))) ||
+        resources.identities.find((i) => i.id === mailbox.settings.defaultIdentity) ||
+        resources.identities[0];
       void compose({
         to: dedupe(mode === "all" ? [...recipients, ...message.to] : recipients),
         cc:
@@ -138,7 +112,7 @@ export function Reader({
         quote: detectPgp({ contentType: message.mime?.contentType, text: message.text })
           ? ""
           : "<blockquote><p>" +
-            mailDate(message.createdAt, "PPp", data.mailbox.timezone) +
+            mailDate(message.createdAt, "PPp", mailbox.timezone) +
             ", " +
             message.from.email.replace(/[<&]/g, "") +
             "</p>" +
@@ -149,33 +123,58 @@ export function Reader({
         attachmentIds: mode === "forward" ? message.attachmentIds : [],
       });
     },
-    [data, compose, id],
+    [mailbox, resources, compose, id],
   );
+
+  const latest = q.data?.messages.at(-1);
+  const received = q.data?.messages.findLast((m) => m.direction === "incoming");
+  const alias = resources.aliases.find(
+    (item) => item.enabled && item.address === received?.deliveredTo.toLowerCase(),
+  );
+
   useEffect(() => {
-    const latest = q.data?.messages.at(-1);
     onCommands?.(
       latest
         ? {
             reply: () => reply(latest, "reply"),
             replyAll: () => reply(latest, "all"),
             forward: () => reply(latest, "forward"),
+            block: () => received && setBlocking(received.from.email),
+            details: () => setDetails(latest),
+            saveFile: () => saveMessage(latest),
+            pause: () => alias && setPausing(alias),
+            address: alias?.address ?? null,
+            starred: !!q.data?.starred,
           }
         : null,
     );
     return () => onCommands?.(null);
-  }, [q.data, reply, onCommands]);
+  }, [latest, received, alias, reply, onCommands, q.data?.starred]);
+
+  const bar = back && (
+    <div className="wm-reader-back">
+      <Button onClick={back}>Back to {backLabel}</Button>
+    </div>
+  );
+
   if (q.isPending)
     return (
       <section className="wm-reader">
-        <Skeleton variant="reader" />
+        {bar}
+        {q.fetchStatus === "paused" ? (
+          <Empty
+            title="This message is not saved on this computer"
+            description="It opens by itself when the connection is back."
+          />
+        ) : (
+          <Loading what="Opening the message…" />
+        )}
       </section>
     );
   if (q.error)
     return (
       <section className="wm-reader">
-        <IconButton label="Back to the list" onClick={back}>
-          <ArrowLeftIcon size={19} />
-        </IconButton>
+        {bar}
         {isMailboxLockedFailure(
           q.error instanceof ApiError ? q.error.status : 0,
           q.error instanceof ApiError ? q.error.detail : null,
@@ -190,334 +189,87 @@ export function Reader({
         )}
       </section>
     );
-  const c = q.data,
-    latest = c.messages.at(-1)!,
-    sender = [...c.messages].reverse().find((m) => m.direction === "incoming")?.from;
-  const run = (type: MailAction["type"]) => void action(type, undefined, [id]);
+
+  const c = q.data;
+  const last = c.messages.at(-1)!;
+  const answerTo = last.direction === "outgoing" ? last.to[0] : last.replyTo || last.from;
+  const several = last.to.length + last.cc.length > 1;
+
   return (
     <section className="wm-reader" aria-label="Open message">
-      <div className="wm-reader-toolbar">
-        <div className="wm-row">
-          <IconButton label="Back to the list" onClick={back}>
-            <ArrowLeftIcon size={19} />
-          </IconButton>
-          <span className="wm-toolbar-divider" />
-          <IconButton label="Archive" onClick={() => run("archive")}>
-            <ArchiveIcon size={19} />
-          </IconButton>
-          <IconButton label="Move to trash" onClick={() => run("trash")}>
-            <TrashIcon size={19} />
-          </IconButton>
-          <IconButton label="Remind me later" onClick={() => organize("snooze")}>
-            <ClockIcon size={19} />
-          </IconButton>
-        </div>
-        <div className="wm-row">
-          <IconButton
-            label={c.starred ? "Remove star" : "Add star"}
-            className={c.starred ? "starred" : ""}
-            onClick={() => run(c.starred ? "unstar" : "star")}
-          >
-            <StarIcon size={19} weight={c.starred ? "fill" : "regular"} />
-          </IconButton>
-          <Dropdown
-            label="More actions"
-            items={[
-              { label: "Mark as unread", action: () => run("unread") },
-              { label: "Move to folder", action: () => organize("move") },
-              { label: "Add label", action: () => organize("label") },
-              ...c.labelIds.map((labelId) => ({
-                label:
-                  "Remove label " +
-                  (data.resources.labels.find((l) => l.id === labelId)?.name || ""),
-                action: () => void action("unlabel", labelId, [id]),
-              })),
-              ...(c.snoozedUntil
-                ? [{ label: "Bring back now", action: () => run("unsnooze") }]
-                : []),
-              ...(c.messages.every((m) => m.folder === "inbox")
-                ? []
-                : [{ label: "Move to inbox", action: () => run("restore") }]),
-              ...(c.messages.every((m) => m.folder === "spam")
-                ? []
-                : [{ label: "Mark as spam", action: () => run("spam") }]),
-              ...(sender
-                ? [{ label: "Block this sender", action: () => setBlocking(sender.email) }]
-                : []),
-              { label: "Print", action: () => window.print() },
-              ...(c.messages.every((m) => ["trash", "spam"].includes(m.folder))
-                ? [{ label: "Delete forever", action: () => organize("delete"), danger: true }]
-                : []),
-            ]}
-          >
-            <DotsThreeIcon size={22} />
-          </Dropdown>
-        </div>
-      </div>
+      {bar}
       <div className="wm-reader-scroll">
         <div className="wm-subject-heading">
           <h1>{c.subject || "(No subject)"}</h1>
-          <div className="wm-reader-labels">
-            {c.labelIds.map((id) => {
-              const l = data.resources.labels.find((l) => l.id === id);
-              return (
-                l && (
-                  <span key={id} className={"wm-label " + l.color}>
-                    {l.name}
-                  </span>
-                )
-              );
-            })}
-            {c.snoozedUntil && (
-              <span className="wm-label">
-                Comes back {mailDate(c.snoozedUntil, "PPp", data.mailbox.timezone)}
-              </span>
-            )}
-          </div>
-        </div>
-        {c.messages.map((m, index) => {
-          const collapsed = index < c.messages.length - 1 && !expanded.includes(m.id);
-          return (
-            <article className={"wm-message " + (collapsed ? "collapsed" : "")} key={m.id}>
-              <div className="wm-message-heading">
-                <SenderIcon sender={m.from} messageId={m.id} />
-                <button
-                  type="button"
-                  className="wm-sender"
-                  onClick={() =>
-                    setExpanded((s) =>
-                      s.includes(m.id) ? s.filter((x) => x !== m.id) : [...s, m.id],
-                    )
-                  }
-                  aria-expanded={!collapsed}
-                >
-                  <strong>{m.from.name || m.from.email}</strong>
-                  <span>{m.from.email}</span>
-                  {!collapsed && (
-                    <span className="wm-delivered">
-                      {m.direction === "outgoing" ? "Sent to " : "Received at "}
-                      {m.deliveredTo || m.to.map((r) => r.email).join(", ")}
-                    </span>
-                  )}
-                </button>
-                <time dateTime={m.createdAt}>
-                  {mailDate(m.createdAt, "MMM d, HH:mm", data.mailbox.timezone)}
-                </time>
-                <Dropdown
-                  label="Message options"
-                  items={[
-                    { label: "Message details", action: () => setHeaders(m) },
-                    { label: "Reply", action: () => reply(m, "reply") },
-                    { label: "Reply all", action: () => reply(m, "all") },
-                    { label: "Forward", action: () => reply(m, "forward") },
-                    {
-                      label: "Save as a file (.eml)",
-                      action: () => {
-                        download("/api/webmail/messages/" + m.id + "/source", "message.eml");
-                      },
-                    },
-                    {
-                      label: "Add sender to contacts",
-                      action: () => {
-                        void request("contacts", "POST", {
-                          name: m.from.name || "",
-                          emails: [m.from.email],
-                          notes: "",
-                          favorite: false,
-                          order: data.resources.contacts.length,
-                        })
-                          .then(() => toast.success("Contact saved"))
-                          .catch((e) => toast.error(e.message));
-                      },
-                    },
-                  ]}
-                >
-                  <DotsThreeIcon size={20} />
-                </Dropdown>
-              </div>
-              {!collapsed && (
-                <>
-                  <div
-                    className="wm-message-body"
-                    style={{ fontSize: data.mailbox.settings.bodySize }}
+          {(c.labelIds.length > 0 || c.snoozedUntil) && (
+            <div className="wm-reader-labels">
+              {c.labelIds.map((labelId) => {
+                const label = resources.labels.find((entry) => entry.id === labelId);
+                return (
+                  label && (
+                    <button
+                      type="button"
+                      key={labelId}
+                      className={"wm-label " + label.color}
+                      title={"Remove the label " + label.name}
+                      onClick={() => void action("unlabel", labelId, [id])}
+                    >
+                      {label.name}
+                    </button>
+                  )
+                );
+              })}
+              {c.snoozedUntil && (
+                <span className="wm-muted">
+                  Comes back {mailDate(c.snoozedUntil, "PPp", mailbox.timezone)}.{" "}
+                  <button
+                    type="button"
+                    className="wm-link"
+                    onClick={() => void action("unsnooze", undefined, [id])}
                   >
-                    <AuthenticityBadge authenticity={m.authenticity} />
-                    {m.relayAcceptance && (
-                      <div role="status" className="wm-muted">
-                        <p>
-                          The mail server accepted it. This does not prove it reached the inbox.
-                        </p>
-                        {m.relayAcceptance.rejectedRecipients.length > 0 && (
-                          <p>Not accepted: {m.relayAcceptance.rejectedRecipients.join(", ")}</p>
-                        )}
-                        {m.relayAcceptance.recipientResultUnknown && (
-                          <p>We can’t tell you about each address.</p>
-                        )}
-                      </div>
-                    )}
-                    {m.detectedCode && m.detectedCode.messageId === m.id && (
-                      <CodeCopy code={m.detectedCode} />
-                    )}
-                    <SecondSender to={m.deliveredTo} from={m.from.email} />
-                    {detectPgp({
-                      contentType: m.mime?.contentType,
-                      text: m.text,
-                    }) ? (
-                      <PgpMessage
-                        key={data.mailbox.id + data.mailbox.generation + m.id}
-                        message={m}
-                        index={index}
-                        light={resolvedTheme === "light"}
-                      />
-                    ) : (
-                      <MessageContent
-                        key={
-                          data.mailbox.id +
-                          data.mailbox.generation +
-                          id +
-                          m.id +
-                          (m.imageVersion || "") +
-                          data.mailbox.settings.images +
-                          data.mailbox.settings.blockTrackingPixels +
-                          data.mailbox.settings.stripTrackingLinks +
-                          data.mailbox.settings.warnSuspiciousLinks
-                        }
-                        message={m}
-                        index={index}
-                        light={resolvedTheme === "light"}
-                      />
-                    )}
-                  </div>
-                  {m.attachmentIds.length > 0 && (
-                    <div className="wm-attachments">
-                      {c.attachments
-                        .filter((f) => m.attachmentIds.includes(f.id))
-                        .map((f) => (
-                          <button
-                            type="button"
-                            key={f.id}
-                            onClick={() => setPreview(f)}
-                            className="wm-file"
-                            draggable
-                            title="Click to look at it. Drag it somewhere to save it."
-                            onPointerDown={() => stageAttachment(f.id, f.name)}
-                            onDragStart={(event) => {
-                              event.preventDefault();
-                              dragAttachment(f.id, f.name);
-                            }}
-                          >
-                            <FileIcon type={f.type} name={f.name} />
-                            <span>
-                              <strong>{f.name}</strong>
-                              <small>{sizeText(f.bytes)}</small>
-                            </span>
-                            <DownloadSimpleIcon size={18} />
-                          </button>
-                        ))}
-                    </div>
-                  )}
-                </>
+                    Bring it back now
+                  </button>
+                </span>
               )}
-            </article>
-          );
-        })}
-      </div>
-      <div className="wm-reply-actions">
-        <Button onClick={() => reply(latest, "reply")}>
-          <ArrowBendUpLeftIcon size={18} />
-          Reply
-        </Button>
-        <Button onClick={() => reply(latest, "all")}>
-          <UsersIcon size={18} />
-          Reply all
-        </Button>
-        <Button onClick={() => reply(latest, "forward")}>
-          <ArrowBendUpRightIcon size={18} />
-          Forward
-        </Button>
-      </div>
-      <Modal
-        open={!!blocking}
-        onClose={() => {
-          if (!blockBusy) setBlocking("");
-        }}
-        title={"Block " + blocking + "?"}
-        description="New mail from this address goes to Spam. This conversation moves there too. You can undo it in Settings, under Rules."
-      >
-        <div className="wm-modal-actions">
-          <Button disabled={blockBusy} onClick={() => setBlocking("")}>
-            Cancel
-          </Button>
-          <Button
-            danger
-            busy={blockBusy}
-            onClick={() => {
-              setBlockBusy(true);
-              void request("rules", "POST", {
-                name: "Block " + blocking,
-                enabled: true,
-                match: "all",
-                conditions: [{ field: "from", value: blocking }],
-                actions: [{ type: "spam", value: "" }],
-                order: data.resources.rules.length,
-              })
-                .then(() => {
-                  toast.success(blocking + " is blocked.");
-                  setBlocking("");
-                  run("spam");
-                })
-                .catch((e) => toast.error(e.message))
-                .finally(() => setBlockBusy(false));
-            }}
-          >
-            Block this sender
-          </Button>
+            </div>
+          )}
         </div>
-      </Modal>
-      <Modal open={!!headers} onClose={() => setHeaders(null)} title="Message details">
-        {headers && (
-          <dl className="wm-details">
-            {Object.entries({
-              From: headers.from.email,
-              To: headers.to.map((r) => r.email).join(", "),
-              Cc: headers.cc.map((r) => r.email).join(", ") || "None",
-              "Delivered to": headers.deliveredTo,
-              Date: mailDate(headers.createdAt, "PPpp", data.mailbox.timezone),
-              Subject: headers.subject,
-              "Message ID": headers.mime?.messageId || "Not given",
-              "Content type": headers.mime?.contentType || "text/html; charset=utf-8",
-              "Sender check": headers.mime?.imported
-                ? "Imported mail, not checked"
-                : "Save the message as a file to see the checks",
-            }).map(([k, v]) => (
-              <div key={k}>
-                <dt>{k}</dt>
-                <dd>{v}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
-      </Modal>
-      <Modal
-        wide
-        open={!!preview}
-        onClose={() => setPreview(null)}
-        title={preview?.name || "Attachment"}
-        description={preview ? sizeText(preview.bytes) : undefined}
-      >
-        {preview && (
-          <div className="wm-preview">
-            <AttachmentPreview key={preview.id} file={preview} />
-            <a
-              className="wm-button primary"
-              href={"/api/webmail/attachments/" + preview.id}
-              download={preview.name}
-            >
-              Download <DownloadSimpleIcon size={17} />
-            </a>
-          </div>
-        )}
-      </Modal>
+        {c.messages.map((message, index) => (
+          <ReaderMessage
+            key={message.id}
+            message={message}
+            index={index}
+            single={c.messages.length === 1}
+            collapsed={index < c.messages.length - 1 && !expanded.includes(message.id)}
+            files={c.attachments.filter((file) => message.attachmentIds.includes(file.id))}
+            onToggle={() =>
+              setExpanded((open) =>
+                open.includes(message.id)
+                  ? open.filter((entry) => entry !== message.id)
+                  : [...open, message.id],
+              )
+            }
+            onReply={(mode) => reply(message, mode)}
+            onPreview={setPreview}
+            onDetails={() => setDetails(message)}
+            onPause={setPausing}
+          />
+        ))}
+      </div>
+      <div className="wm-reply-box">
+        <button type="button" onClick={() => reply(last, "reply")}>
+          Reply to {answerTo?.name || answerTo?.email}
+        </button>
+        {several && <Button onClick={() => reply(last, "all")}>Reply all</Button>}
+      </div>
+      <BlockSender
+        email={blocking}
+        onClose={() => setBlocking("")}
+        onBlocked={() => void action("spam", undefined, [id])}
+      />
+      <PauseAddress alias={pausing} onClose={() => setPausing(null)} />
+      <MessageDetails message={details} onClose={() => setDetails(null)} />
+      <FilePreview file={preview} onClose={() => setPreview(null)} />
     </section>
   );
 }

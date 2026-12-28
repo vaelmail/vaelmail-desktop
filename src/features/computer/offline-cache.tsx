@@ -36,7 +36,7 @@ export function OfflineCacheSection() {
         title="Keep recent mail on this computer"
         description={
           keychain
-            ? "In one encrypted file. VaelMail opens at once and you can read without internet."
+            ? "In one encrypted file."
             : "Your system has no safe place for the key, so this is off."
         }
         checked={settings.cache.enabled && keychain}
@@ -47,7 +47,7 @@ export function OfflineCacheSection() {
       />
       <SwitchRow
         title="Also when my mailbox is encrypted"
-        description="Off to start: mail from an encrypted mailbox is never written to disk."
+        description="Then mail from your encrypted mailbox is written to this disk too."
         checked={settings.cache.encryptedMailboxes}
         disabled={!settings.cache.enabled || !keychain}
         onChange={(encryptedMailboxes) =>
@@ -57,7 +57,7 @@ export function OfflineCacheSection() {
           }))
         }
       />
-      <SettingRow title="Space it takes" description={`${formatSize(size)} on this computer.`}>
+      <SettingRow title={`${formatSize(size)} saved on this computer`} anchor="space it takes">
         <Confirm
           title="Delete the saved mail?"
           description="Only the copy on this computer goes. Your mailbox stays as it is."

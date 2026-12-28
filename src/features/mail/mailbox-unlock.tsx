@@ -1,11 +1,11 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { EyeIcon, EyeSlashIcon, LockSimpleIcon, XIcon } from "@phosphor-icons/react";
 import { ApiError } from "@/lib/mail/client";
 import { unlockMailbox } from "@/lib/encryption/api";
-import { dismissUnlockPrompt, openUnlockPrompt, useMailboxLock } from "@/lib/encryption/lock-state";
+import { dismissUnlockPrompt, useMailboxLock } from "@/lib/encryption/lock-state";
 import { normalizeMailboxKey } from "@/lib/encryption/mailbox-key";
+import { Wallpaper } from "@/shell/wallpaper";
 import { Button } from "@/ui/controls";
 
 export function MailboxUnlock() {
@@ -28,14 +28,7 @@ export function MailboxUnlock() {
     dismissUnlockPrompt();
   };
   if (!locked) return null;
-  if (!prompt)
-    return (
-      <div className="wm-dialog wm-unlock-pill" role="status">
-        <LockSimpleIcon size={16} aria-hidden />
-        <span>Mailbox locked</span>
-        <Button onClick={openUnlockPrompt}>Unlock</Button>
-      </div>
-    );
+  if (!prompt) return null;
   const submit = async () => {
     if (busy) return;
     const normalized = normalizeMailboxKey(key);
@@ -68,7 +61,7 @@ export function MailboxUnlock() {
   };
   return (
     <div
-      className="wm-dialog wm-unlock-panel"
+      className="wm-unlock"
       role="dialog"
       aria-modal="false"
       aria-labelledby={id + "-title"}
@@ -80,30 +73,18 @@ export function MailboxUnlock() {
         }
       }}
     >
-      <div className="wm-unlock-heading">
-        <LockSimpleIcon size={18} aria-hidden />
-        <h2 id={id + "-title"}>Unlock your mailbox</h2>
-        <button
-          type="button"
-          className="wm-unlock-close"
-          aria-label="Close"
-          disabled={busy}
-          onClick={dismiss}
-        >
-          <XIcon size={16} />
-        </button>
-      </div>
-      <p id={id + "-help"} className="wm-muted">
-        Your mail is locked with a key only you have. Enter your mailbox key to read it here.
-      </p>
+      <Wallpaper />
       <form
+        className="wm-unlock-panel"
         onSubmit={(e) => {
           e.preventDefault();
           void submit();
         }}
       >
+        <h1 id={id + "-title"}>Your mailbox is locked</h1>
+        <p id={id + "-help"}>Enter your mailbox key to read your mail on this computer.</p>
         <label htmlFor={id + "-key"}>Mailbox key</label>
-        <div className="wm-unlock-input">
+        <div className="vx-key-field wm-unlock-input" data-invalid={!!error || undefined}>
           <input
             ref={input}
             id={id + "-key"}
@@ -126,26 +107,26 @@ export function MailboxUnlock() {
           />
           <button
             type="button"
-            className="wm-unlock-reveal"
+            className="wm-link"
             aria-label={visible ? "Hide mailbox key" : "Show mailbox key"}
             aria-pressed={visible}
             onClick={() => setVisible(!visible)}
           >
-            {visible ? <EyeSlashIcon size={16} /> : <EyeIcon size={16} />}
+            {visible ? "Hide" : "Show"}
           </button>
         </div>
-        <p className="wm-field-help">Spaces, dashes and small letters are fine.</p>
+        <p className="wm-help">Spaces, dashes and small letters are fine.</p>
         {error && (
-          <p className="wm-unlock-error" role="alert">
+          <p className="wm-field-error" role="alert">
             {error}
           </p>
         )}
-        <div className="wm-modal-actions">
-          <Button disabled={busy} onClick={dismiss}>
-            Not now
-          </Button>
+        <div className="wm-row">
           <Button primary busy={busy} type="submit" disabled={!key.trim()}>
             Unlock
+          </Button>
+          <Button disabled={busy} onClick={dismiss}>
+            Not now
           </Button>
         </div>
       </form>

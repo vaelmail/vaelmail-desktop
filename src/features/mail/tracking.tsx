@@ -1,31 +1,15 @@
 import { useState } from "react";
-import { EyeIcon } from "@phosphor-icons/react";
 import type { OpenTracking } from "@/lib/mail/types";
 import { mailDate } from "@/lib/mail/date";
 import { useMail } from "@/features/mailbox/context";
 import { Button } from "@/ui/controls";
-export function TrackingBadge({ tracking }: { tracking: OpenTracking }) {
-  const text = tracking.firstOpenedAt
-    ? "Seen"
-    : tracking.state === "expired"
-      ? "Tracking ended"
-      : tracking.state === "stopped"
-        ? "Tracking stopped"
-        : "Tracking on";
-  return (
-    <span
-      className={`wm-tracking-badge ${tracking.firstOpenedAt ? "seen" : ""}`}
-      title={
-        tracking.firstOpenedAt
-          ? "The tracking picture was loaded. This does not prove a person read it."
-          : "Nothing has loaded the tracking picture. Images may be blocked."
-      }
-    >
-      <EyeIcon size={13} />
-      {text}
-    </span>
-  );
+
+export function trackingText(tracking: OpenTracking): string {
+  if (tracking.firstOpenedAt) return "Seen";
+  if (tracking.state === "expired") return "Tracking ended";
+  return tracking.state === "stopped" ? "Tracking stopped" : "Not seen yet";
 }
+
 export function TrackingDetails({ tracking }: { tracking: OpenTracking }) {
   const { data, request, refresh } = useMail();
   const [busy, setBusy] = useState(false),
@@ -34,10 +18,7 @@ export function TrackingDetails({ tracking }: { tracking: OpenTracking }) {
   const windowEnded = tracking.state === "expired";
   return (
     <details className="wm-tracking-details">
-      <summary>
-        <TrackingBadge tracking={tracking} />
-        <span>Tracking details</span>
-      </summary>
+      <summary>{trackingText(tracking)}</summary>
       <p>
         {tracking.firstOpenedAt
           ? `First loaded: ${mailDate(tracking.firstOpenedAt, "PPpp", data.mailbox.timezone)}.`
@@ -74,7 +55,11 @@ export function TrackingDetails({ tracking }: { tracking: OpenTracking }) {
           Stop tracking
         </Button>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p className="wm-field-error" role="alert">
+          {error}
+        </p>
+      )}
     </details>
   );
 }

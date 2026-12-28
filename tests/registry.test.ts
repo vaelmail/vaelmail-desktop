@@ -9,14 +9,10 @@ describe("resolveApplication", () => {
     ["/webmail/aliases/abc", "mail"],
     ["/webmail/contacts", "contacts"],
     ["/webmail/aliases", "aliases"],
-    ["/webmail/services", "services"],
+    ["/webmail/services", "aliases"],
     ["/webmail/settings/privacy", "settings"],
-    ["/dashboard", "account"],
-    ["/dashboard/storage", "account"],
-    ["/dashboard/security", "security"],
-    ["/dashboard/billing", "billing"],
-    ["/dashboard/data", "data"],
-    ["/dashboard/addresses/domains", "domains"],
+    ["/dashboard", "settings"],
+    ["/dashboard/addresses", "aliases"],
     ["/desktop/settings", "settings"],
     ["/desktop/appearance", "settings"],
     ["/desktop/about", "about"],
@@ -24,9 +20,38 @@ describe("resolveApplication", () => {
     expect(resolveApplication(href)?.appId).toBe(appId);
   });
 
-  it("follows legacy redirects", () => {
-    expect(resolveApplication("/webmail/settings/storage")?.href).toBe("/dashboard/storage");
-    expect(resolveApplication("/webmail/settings/session")?.appId).toBe("security");
+  it.each([
+    ["/webmail/settings/appearance", "general"],
+    ["/webmail/settings/notifications", "general"],
+    ["/webmail/settings/shortcuts", "general"],
+    ["/webmail/settings/reading", "mail"],
+    ["/webmail/settings/compose", "mail"],
+    ["/webmail/settings/organization", "mail"],
+    ["/webmail/settings/rules", "mail"],
+    ["/webmail/settings/plugins", "privacy"],
+    ["/webmail/settings/session", "sign-in"],
+    ["/dashboard/overview", "general"],
+    ["/dashboard/addresses/domains", "addresses"],
+    ["/dashboard/security", "sign-in"],
+    ["/dashboard/checkup", "sign-in"],
+    ["/dashboard/billing", "storage"],
+    ["/dashboard/storage", "storage"],
+    ["/dashboard/data", "data"],
+    ["/desktop/settings", "computer"],
+  ])("moves the old page %s to %s", (href, page) => {
+    expect(resolveApplication(href)?.href).toBe("/webmail/settings/" + page);
+  });
+
+  it("keeps the setting and the order an old link points at", () => {
+    expect(resolveApplication("/dashboard/security?control=setting-passkeys")?.href).toBe(
+      "/webmail/settings/sign-in?control=setting-passkeys",
+    );
+    expect(resolveApplication("/dashboard/security?control=setting-mailbox-encryption")?.href).toBe(
+      "/webmail/settings/privacy?control=setting-mailbox-encryption",
+    );
+    expect(resolveApplication("/dashboard/billing?order=o1&months=12")?.href).toBe(
+      "/webmail/settings/storage?order=o1&months=12",
+    );
   });
 
   it("rejects external and unknown locations", () => {
@@ -34,6 +59,7 @@ describe("resolveApplication", () => {
     expect(resolveApplication("https://evil.example")).toBeNull();
     expect(resolveApplication("/blog")).toBeNull();
     expect(resolveApplication("/dashboard/unknown")).toBeNull();
+    expect(resolveApplication("/webmail/settings/unknown")).toBeNull();
   });
 
   it("keys compose windows by draft", () => {

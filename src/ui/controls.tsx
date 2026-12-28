@@ -1,8 +1,8 @@
-import { useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { Menu } from "@base-ui/react/menu";
 import { Tooltip } from "@base-ui/react/tooltip";
-import { CircleNotchIcon, EnvelopeSimpleIcon, XIcon } from "@phosphor-icons/react";
+import { CheckIcon, CircleNotchIcon, XIcon } from "@phosphor-icons/react";
 import clsx from "clsx";
 import { useWindowCloseGuard } from "@/shell/close-guard";
 import { AppLink } from "@/shell/app-link";
@@ -47,7 +47,7 @@ export function IconButton({
         {children}
       </Tooltip.Trigger>
       <Tooltip.Portal>
-        <Tooltip.Positioner className="wm-tooltip-positioner" sideOffset={6}>
+        <Tooltip.Positioner className="wm-tooltip-positioner" sideOffset={4}>
           <Tooltip.Popup className="wm-tooltip">{label}</Tooltip.Popup>
         </Tooltip.Positioner>
       </Tooltip.Portal>
@@ -72,8 +72,9 @@ export function Modal({
   wide?: boolean;
   className?: string;
 }) {
+  const popup = useRef<HTMLDivElement>(null);
   useWindowCloseGuard(() => {
-    if (open) throw new Error("Finish or cancel the open dialog before closing this application.");
+    if (open) throw new Error("Finish or cancel the open dialog first.");
   });
   return (
     <Dialog.Root
@@ -84,7 +85,15 @@ export function Modal({
     >
       <Dialog.Portal>
         <Dialog.Backdrop className="wm-backdrop" />
-        <Dialog.Popup className={clsx("wm-dialog", wide && "wide", className)}>
+        <Dialog.Popup
+          ref={popup}
+          className={clsx("wm-dialog", wide && "wide", className)}
+          initialFocus={() =>
+            popup.current?.querySelector<HTMLElement>(
+              "input:not([type=checkbox], [type=radio], [disabled], [readonly]), textarea",
+            ) ?? popup.current
+          }
+        >
           <div className="wm-modal-heading">
             <div>
               <Dialog.Title className="wm-title">{title}</Dialog.Title>
@@ -93,7 +102,7 @@ export function Modal({
               )}
             </div>
             <Dialog.Close className="wm-icon" aria-label="Close">
-              <XIcon size={18} />
+              <XIcon size={16} />
             </Dialog.Close>
           </div>
           {children}
@@ -120,7 +129,7 @@ export function Dropdown({
 }: {
   label: string;
   children: ReactNode;
-  items: MenuEntry[];
+  items: (MenuEntry | "-")[];
   className?: string;
 }) {
   return (
@@ -129,10 +138,12 @@ export function Dropdown({
         {children}
       </Menu.Trigger>
       <Menu.Portal>
-        <Menu.Positioner className="wm-menu-positioner" sideOffset={8} align="end">
+        <Menu.Positioner className="wm-menu-positioner" sideOffset={4} align="end">
           <Menu.Popup className="wm-menu">
             {items.map((item, index) =>
-              item.checked !== undefined ? (
+              item === "-" ? (
+                <Menu.Separator key={index} className="wm-menu-separator" />
+              ) : item.checked !== undefined ? (
                 <Menu.CheckboxItem
                   key={index}
                   className="wm-menu-item"
@@ -142,7 +153,7 @@ export function Dropdown({
                   closeOnClick
                 >
                   <span className="wm-menu-tick" aria-hidden>
-                    {item.checked ? "✓" : ""}
+                    {item.checked && <CheckIcon size={14} />}
                   </span>
                   {item.label}
                 </Menu.CheckboxItem>
@@ -176,7 +187,6 @@ export function Empty({
 }) {
   return (
     <div className="wm-empty">
-      <EnvelopeSimpleIcon size={30} weight="thin" aria-hidden />
       <h2>{title}</h2>
       {description && <p>{description}</p>}
       {children}
@@ -187,33 +197,31 @@ export function Empty({
 export function Failure({ error, retry }: { error: Error; retry: () => void }) {
   return (
     <div className="wm-empty" role="alert">
-      <h2>This didn’t load</h2>
+      <h2>This did not load</h2>
       <p>{error.message}</p>
       <Button onClick={retry}>Try again</Button>
     </div>
   );
 }
 
-export function Skeleton({ variant = "list" }: { variant?: "list" | "reader" | "panel" } = {}) {
-  const rows = variant === "reader" ? [1, 2, 3] : [1, 2, 3, 4, 5];
+export function Loading({ what = "Loading…" }: { what?: string }) {
   return (
-    <div
-      className={"wm-skeleton wm-skeleton-" + variant}
-      aria-label="Loading content"
-      role="status"
-      aria-busy="true"
-    >
-      <span className="sr-only">Loading content…</span>
-      {rows.map((row) => (
-        <div key={row}>
-          <span />
-          <span />
-          <span />
-        </div>
-      ))}
-    </div>
+    <p className="wm-loading" role="status" aria-busy="true">
+      {what}
+    </p>
   );
 }
+
+type ConfirmProps = {
+  title: string;
+  description: string;
+  confirm: string;
+  danger?: boolean;
+  action: () => Promise<unknown>;
+} & (
+  | { trigger: (open: () => void) => ReactNode; open?: never; onClose?: never }
+  | { trigger?: never; open: boolean; onClose: () => void }
+);
 
 export function Confirm({
   title,
@@ -222,23 +230,24 @@ export function Confirm({
   danger = false,
   trigger,
   action,
-}: {
-  title: string;
-  description: string;
-  confirm: string;
-  danger?: boolean;
-  trigger: (open: () => void) => ReactNode;
-  action: () => Promise<unknown>;
-}) {
-  const [open, setOpen] = useState(false);
+  open: controlled,
+  onClose,
+}: ConfirmProps) {
+  const [own, setOwn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const open = controlled ?? own;
+  const close = () => {
+    setError("");
+    setOwn(false);
+    onClose?.();
+  };
 
   const confirm = async () => {
     setBusy(true);
     try {
       await action();
-      setOpen(false);
+      close();
     } catch (failure) {
       setError((failure as Error).message);
     } finally {
@@ -248,14 +257,11 @@ export function Confirm({
 
   return (
     <>
-      {trigger(() => {
-        setError("");
-        setOpen(true);
-      })}
+      {trigger?.(() => setOwn(true))}
       <Modal
         open={open}
         onClose={() => {
-          if (!busy) setOpen(false);
+          if (!busy) close();
         }}
         title={title}
         description={description}
@@ -266,7 +272,7 @@ export function Confirm({
           </p>
         )}
         <div className="wm-modal-actions">
-          <Button disabled={busy} onClick={() => setOpen(false)}>
+          <Button disabled={busy} onClick={close}>
             Cancel
           </Button>
           <Button danger={danger} primary={!danger} busy={busy} onClick={() => void confirm()}>

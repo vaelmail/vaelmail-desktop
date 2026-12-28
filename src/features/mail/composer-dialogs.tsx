@@ -83,7 +83,7 @@ export function PreparationModal({
       {prompt?.files
         .filter((f) => f.status === "original-required")
         .map((f) => (
-          <fieldset key={f.id} className="wm-metadata-choice">
+          <fieldset key={f.id} className="wm-form">
             <legend>{f.name}</legend>
             <p className="wm-muted">{f.reason}</p>
             <label>
@@ -146,7 +146,7 @@ export function ScheduleModal({
       description={"Pick a time. Times are for " + zone.replace(/_/g, " ") + "."}
     >
       <div className="wm-form">
-        <div className="vx-time-choices">
+        <div className="wm-row">
           {open &&
             sendLaterChoices().map((choice) => (
               <Button

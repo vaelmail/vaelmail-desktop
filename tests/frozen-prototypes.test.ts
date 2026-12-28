@@ -1,16 +1,9 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { createRequire } from "node:module";
 import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 
 const harden = readFileSync(resolve(process.cwd(), "public/harden.js"), "utf8");
-const require = createRequire(import.meta.url);
-const signalsFile = createRequire(require.resolve("@dnd-kit/state"))
-  .resolve("@preact/signals-core")
-  .replace(/signals-core\.js$/, "signals-core.module.js");
-const signals = readFileSync(signalsFile, "utf8");
-
 function run(setup: string, code: string) {
   const context: Record<string, unknown> = {};
   runInNewContext(setup + '\n(function(){"use strict";' + code + "\n})();", context);
@@ -18,16 +11,18 @@ function run(setup: string, code: string) {
 }
 const plainFreeze = "Object.freeze(Object.prototype);";
 
-function signalsScript() {
-  const local = /export\s*\{[^}]*?\b([\w$]+) as signal\b/.exec(signals)?.[1];
-  if (!local) throw new Error("signal export not found");
-  const body = signals.replace(/export\s*\{[^}]*\};?\s*(\/\/#.*)?\s*$/, "");
-  return `(function(){"use strict";${body};const __sig=${local}(41);__sig.value++;globalThis.out=[__sig.valueOf(),String(__sig)];})();`;
-}
+const library = `
+  function Signal(value) { this.v = value; }
+  Signal.prototype.valueOf = function () { return this.v; };
+  Signal.prototype.toString = function () { return this.v + ""; };
+  var signal = new Signal(41);
+  signal.v++;
+  globalThis.out = [signal.valueOf(), String(signal)];
+`;
 
 describe("Object.prototype hardening", () => {
   it("reproduces the desktop crash with Tauri's plain freeze", () => {
-    expect(() => run(plainFreeze, signalsScript())).toThrow(
+    expect(() => run(plainFreeze, library)).toThrow(
       /Cannot assign to read only property 'valueOf'/,
     );
     expect(() =>
@@ -35,7 +30,7 @@ describe("Object.prototype hardening", () => {
     ).toThrow(/read only property 'constructor'/);
   });
   it("lets libraries override built-ins on their own objects", () => {
-    expect(run(harden, signalsScript()).out).toEqual([42, "42"]);
+    expect(run(harden, library).out).toEqual([42, "42"]);
     const ctx = run(
       harden,
       `function A(){};A.prototype={size:1};A.prototype.constructor=A;A.prototype.toString=function(){return "a"};

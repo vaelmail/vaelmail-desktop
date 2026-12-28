@@ -406,35 +406,11 @@ export const systemViews = [
   "trash",
   "all",
 ] as const;
-export const settingsSections = [
-  ["appearance", "appearance"],
-  ["reading", "inbox & reading"],
-  ["compose", "compose"],
-  ["notifications", "notifications"],
-  ["privacy", "privacy"],
-  ["plugins", "plugins"],
-  ["organization", "organization"],
-  ["rules", "rules"],
-  ["shortcuts", "shortcuts"],
-  ["computer", "this computer"],
-] as const;
 export function formatBytes(bytes: number) {
   if (bytes < 1000) return bytes + " B";
   if (bytes < 1e6) return (bytes / 1000).toFixed(1) + " KB";
   if (bytes < 1e9) return (bytes / 1e6).toFixed(1) + " MB";
   return (bytes / 1e9).toFixed(1) + " GB";
-}
-export function initials(name: string) {
-  return (
-    name
-      .replace(/@.*/, "")
-      .split(/[\s._-]+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((s) => s[0])
-      .join("")
-      .toUpperCase() || "V"
-  );
 }
 
 export type OpenTracking = {

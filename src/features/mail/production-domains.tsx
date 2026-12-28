@@ -4,30 +4,25 @@ import { openHref } from "@/shell/store";
 import { toast } from "sonner";
 import type { Domain } from "@/lib/mail/types";
 import { useMail } from "@/features/mailbox/context";
-import { Button, Confirm, Empty, Modal } from "@/ui/controls";
+import { Button, Confirm, Modal } from "@/ui/controls";
+import { Set } from "@/ui/setting-row";
 import { useWindowCloseGuard } from "@/shell/close-guard";
 import { saveOpenDrafts } from "@/lib/workspace-navigation";
 
-export function ProductionDomains({ embedded = false }: { embedded?: boolean }) {
+export function ProductionDomains() {
   const { data, request, refresh } = useMail();
   const [adding, setAdding] = useState(false),
     [name, setName] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
-  const Heading = embedded ? "h2" : "h1";
   const allowed = data.capabilities.domains > 0;
   return (
-    <section className={embedded ? "wm-resource-embedded" : "wm-resource-page"}>
-      <div className="wm-page-heading">
-        <div>
-          <Heading>Your domains</Heading>
-          <p className="wm-muted">
-            Receive mail at your own domain in this inbox. Plus includes 3 domains with 25 addresses
-            each.
-          </p>
-        </div>
+    <Set
+      title="Your own domains"
+      id="setting-custom-domains"
+      help="Mail for a domain you own can arrive here, at up to 25 addresses each. You cannot send from it."
+      action={
         <Button
-          primary
           disabled={!allowed || data.resources.domains.length >= 3}
           onClick={() => {
             setName("");
@@ -35,20 +30,17 @@ export function ProductionDomains({ embedded = false }: { embedded?: boolean }) 
             setAdding(true);
           }}
         >
-          Add domain
+          Add a domain…
         </Button>
-      </div>
+      }
+    >
       {!allowed && (
-        <div className="app-domain-plus">
-          <span>
-            <strong>Your own domain needs Plus.</strong> Receive mail at your own domain. You cannot
-            send from it.
-          </span>
+        <div className="wm-notice" data-tone="plain">
+          <p>Your own domains need Plus, €5 a month.</p>
           <Button
-            primary
             onClick={() => {
               void saveOpenDrafts()
-                .then(() => openHref("/dashboard/billing"))
+                .then(() => openHref("/webmail/settings/storage"))
                 .catch((error) =>
                   toast.error(
                     error instanceof Error ? error.message : "Save your draft before you continue.",
@@ -56,45 +48,14 @@ export function ProductionDomains({ embedded = false }: { embedded?: boolean }) 
                 );
             }}
           >
-            Get Plus, €5 a month
+            See Plus
           </Button>
         </div>
       )}
-      <ol className="da-domain-steps app-domain-steps" aria-label="How to set up a domain">
-        <li>Add your domain</li>
-        <li>Copy the records to your domain company</li>
-        <li>Press Check records</li>
-        <li>Add addresses</li>
-      </ol>
-      <p className="wm-muted">
-        Changes can take a few hours. We check again every day. Mail for your domain arrives here.
-        You cannot send from it. If a record goes missing, mail stops until you put it back. If the
-        check itself fails, mail keeps arriving for up to 48 hours.
-      </p>
-      {data.resources.domains.length === 0 && (
-        <Empty
-          title="No domains yet"
-          description="A domain you own can receive mail here, like hello@example.com."
-        >
-          {allowed && (
-            <Button
-              primary
-              onClick={() => {
-                setName("");
-                setError("");
-                setAdding(true);
-              }}
-            >
-              Add my domain
-            </Button>
-          )}
-        </Empty>
-      )}
-      <div className="wm-domain-list">
-        {data.resources.domains.map((domain) => (
-          <DomainDetails key={domain.id} domain={domain} allowed={allowed} />
-        ))}
-      </div>
+      {data.resources.domains.length === 0 && <p className="wm-muted">No domains yet.</p>}
+      {data.resources.domains.map((domain) => (
+        <DomainDetails key={domain.id} domain={domain} allowed={allowed} />
+      ))}
       <Modal
         open={adding}
         onClose={() => {
@@ -153,7 +114,7 @@ export function ProductionDomains({ embedded = false }: { embedded?: boolean }) 
           </div>
         </form>
       </Modal>
-    </section>
+    </Set>
   );
 }
 
@@ -191,21 +152,23 @@ function DomainDetails({ domain, allowed }: { domain: Domain; allowed: boolean }
     }
   };
   return (
-    <article className="wm-domain-detail" aria-label={domain.name}>
-      <div className="wm-domain-heading">
+    <article className="wm-domain" aria-label={domain.name}>
+      <div className="wm-line">
         <div>
           <h3>{domain.name}</h3>
-          <p className="wm-muted" role="status">
-            {status}
-          </p>
+          <p role="status">{status}</p>
         </div>
         <Button disabled={!allowed} busy={busy} onClick={() => void check()}>
           Check records
         </Button>
       </div>
-      <div className="wm-dns-record">
-        <p>Copy these records to the company where you bought your domain. Leave them there.</p>
-        <dl className="wm-domain-records">
+      <details className="wm-more" open={!domain.verified}>
+        <summary>Records for the company where you bought it</summary>
+        <p className="wm-help">
+          Copy these and leave them there. Changes can take a few hours, and we check again every
+          day. If one goes missing, mail stops until you put it back.
+        </p>
+        <dl className="wm-records">
           <dt>TXT name</dt>
           <dd>
             <code translate="no">_vael-verification.{domain.name}</code>
@@ -227,7 +190,7 @@ function DomainDetails({ domain, allowed }: { domain: Domain; allowed: boolean }
             <CopyRecord label="copy MX server" value="mail.vael.email" />
           </dd>
         </dl>
-      </div>
+      </details>
       <h4>Addresses ({recipients.length} of 25)</h4>
       {recipients.length === 0 && (
         <p className="wm-muted">
@@ -235,10 +198,10 @@ function DomainDetails({ domain, allowed }: { domain: Domain; allowed: boolean }
           other names is sent back.
         </p>
       )}
-      <ul className="wm-domain-recipients">
+      <ul className="wm-plain-list">
         {recipients.map((recipient) => (
           <li key={recipient.id}>
-            <code>{recipient.address}</code>
+            <span>{recipient.address}</span>
             <Confirm
               title={"Remove " + recipient.address + "?"}
               confirm="Remove address"
@@ -258,7 +221,7 @@ function DomainDetails({ domain, allowed }: { domain: Domain; allowed: boolean }
         ))}
       </ul>
       <form
-        className="wm-form wm-domain-add-recipient"
+        className="wm-inline-field"
         onSubmit={async (event) => {
           event.preventDefault();
           setBusy(true);
@@ -277,23 +240,19 @@ function DomainDetails({ domain, allowed }: { domain: Domain; allowed: boolean }
           }
         }}
       >
-        <label>
-          Name before @{domain.name}
-          <input
-            required
-            maxLength={64}
-            pattern="[a-z0-9]+([._\-][a-z0-9]+)*"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            placeholder="hello"
-            value={local}
-            disabled={
-              busy || !allowed || !domain.verified || domain.verificationState !== "verified"
-            }
-            onChange={(event) => setLocal(event.target.value)}
-          />
-        </label>
+        <input
+          aria-label={"Name before @" + domain.name}
+          required
+          maxLength={64}
+          pattern="[a-z0-9]+([._\-][a-z0-9]+)*"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          placeholder={"hello@" + domain.name}
+          value={local}
+          disabled={busy || !allowed || !domain.verified || domain.verificationState !== "verified"}
+          onChange={(event) => setLocal(event.target.value.split("@")[0] ?? "")}
+        />
         <Button
           type="submit"
           busy={busy}
@@ -312,17 +271,13 @@ function DomainDetails({ domain, allowed }: { domain: Domain; allowed: boolean }
           {error}
         </p>
       )}
-      <div className="wm-domain-footer">
+      <div>
         <Confirm
           title={"Remove " + domain.name + "?"}
           confirm="Remove domain"
           danger
           description="All its addresses stop receiving mail. Old mail stays."
-          trigger={(open) => (
-            <Button danger onClick={open}>
-              Remove domain
-            </Button>
-          )}
+          trigger={(open) => <Button onClick={open}>Remove domain…</Button>}
           action={async () => {
             await request("domains/" + domain.id, "DELETE");
             await refresh();

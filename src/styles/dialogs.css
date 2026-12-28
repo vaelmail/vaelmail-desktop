@@ -1,0 +1,291 @@
+.wm-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  background: var(--scrim);
+  transition: opacity var(--quick);
+}
+
+.wm-dialog {
+  position: fixed;
+  z-index: 410;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(30rem, calc(100vw - 48px));
+  max-height: calc(100vh - 64px);
+  overflow: auto;
+  padding: 20px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-window);
+  outline: none;
+  background: var(--raised);
+  box-shadow: var(--float);
+  transform: translate(-50%, -50%);
+  transition: opacity var(--quick);
+}
+
+.wm-dialog.wide {
+  width: min(52rem, calc(100vw - 48px));
+}
+
+:is(.wm-dialog, .wm-backdrop):is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+}
+
+.wm-modal-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.wm-title {
+  overflow-wrap: anywhere;
+}
+
+.wm-modal-heading .wm-muted {
+  margin-top: 4px;
+}
+
+.wm-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.wm-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.wm-form label:not(.wm-check-label, .wm-choices label) {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.wm-form legend {
+  margin-bottom: 8px;
+}
+
+.wm-verify {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.wm-check-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.wm-check-label input {
+  margin-top: 1px;
+}
+
+.wm-check-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 12rem;
+  overflow: auto;
+}
+
+.wm-inline-field {
+  display: flex;
+  gap: 8px;
+}
+
+.wm-inline-field > input {
+  flex: 1;
+  min-width: 0;
+}
+
+.wm-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.wm-step {
+  color: var(--second);
+}
+
+.wm-bullets {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-left: 16px;
+  list-style: disc;
+}
+
+.wm-more[open] > summary {
+  margin-bottom: 8px;
+}
+
+.wm-secret {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.wm-secret > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wm-secret code {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--rule);
+  background: var(--field);
+  overflow-wrap: anywhere;
+}
+
+.wm-qr {
+  width: fit-content;
+  padding: 8px;
+  background: #fff;
+}
+
+.wm-qr img,
+.wm-captcha {
+  display: block;
+}
+
+.wm-codes,
+.wm-mailbox-key {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: 4px 16px;
+  padding: 8px 12px;
+  border: 1px solid var(--rule-strong);
+  background: var(--field);
+}
+
+.wm-mailbox-key {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.wm-mailbox-key li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.wm-mailbox-key span {
+  color: var(--second);
+  font-size: var(--text-12);
+}
+
+.wm-mailbox-key code {
+  font-size: var(--text-16);
+}
+
+.wm-choice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.wm-choice-list .wm-button {
+  justify-content: flex-start;
+}
+
+.wm-rule-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.wm-rule-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.wm-rule-line input {
+  flex: 1;
+}
+
+.wm-script,
+.wm-about pre {
+  max-height: 40vh;
+  margin: 0;
+  overflow: auto;
+  padding: 8px 12px;
+  border: 1px solid var(--rule);
+  background: var(--field);
+  white-space: pre-wrap;
+}
+
+.wm-csv-mapping {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.wm-closing {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.wm-closing p {
+  color: var(--second);
+  font-size: var(--text-12);
+}
+
+.wm-shortcut-help {
+  columns: 2;
+  column-gap: 32px;
+}
+
+.wm-shortcut-help section {
+  margin-bottom: 16px;
+  break-inside: avoid-column;
+}
+
+.wm-shortcut-help section > div > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.vx-passkey {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.vx-passkey-waiting {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.vx-passkey-label,
+.vx-passkey-status {
+  color: var(--second);
+}
+
+.vx-passkey-code {
+  font: 400 var(--text-20) var(--mono);
+}
+
+.wm-armor {
+  font-family: var(--mono) !important;
+}

@@ -1,300 +1,106 @@
 .vx-bare-body {
+  position: relative;
   flex: 1;
   min-height: 0;
-  padding: 0 var(--gap) var(--gap);
+}
+
+.vx-boot {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  background: var(--reader);
+  color: var(--second);
+}
+
+.vx-wallpaper {
+  position: absolute;
+  inset: 0;
+  background: #0f1a14 url("/wallpapers/vael-night-garden-v1.webp") center / cover;
+}
+
+.vx-signin,
+.wm-unlock {
+  display: grid;
+  place-items: center start;
+  padding-left: clamp(2rem, 9vw, 9rem);
 }
 
 .vx-signin {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(420px, 1fr);
-  height: 100%;
-}
-
-.vx-signin-art {
-  position: relative;
-  overflow: hidden;
-  border-radius: var(--radius-pane);
-  background: #07130d;
-}
-
-.vx-wallpaper,
-.vx-wallpaper-scene,
-.vx-wallpaper-stars {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
 }
 
-.vx-wallpaper-scene {
-  background: url("/wallpapers/vael-night-garden-v1.webp") 34% 50% / cover;
+.wm-unlock {
+  position: fixed;
+  z-index: 300;
+  inset: 2.125rem 0 0;
 }
 
-.vx-wallpaper-stars path {
-  fill: #eaf6cf;
-  opacity: 0;
-  transition: opacity 300ms;
+.vx-signin-panel,
+.wm-unlock-panel {
+  position: relative;
+  width: min(24rem, calc(100vw - 4rem));
+  padding: 24px;
+  border-radius: var(--radius-window);
+  background: var(--reader);
+  color: var(--text);
 }
 
-.vx-signin-art::after {
-  content: "";
-  position: absolute;
-  inset: 45% 0 0;
-  background: linear-gradient(transparent, rgb(4 12 8 / 86%));
+.vx-signin-card,
+.vx-signin-card form,
+.wm-unlock-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
-.vx-signin-art-copy {
-  position: absolute;
-  z-index: 1;
-  right: 40px;
-  bottom: 38px;
-  left: 40px;
-  color: #d5e2cb;
+.vx-signin-card form {
+  align-items: stretch;
 }
 
-.vx-signin-art-copy .vx-mark {
-  --accent: #b9d778;
-  --text: #f1f7ea;
-}
-
-.vx-signin-art-copy p {
-  margin: 16px 0 6px;
-  color: #f5faef;
-  font-size: 1.75rem;
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  line-height: 1.15;
-}
-
-.vx-signin-art-copy span {
-  display: block;
-  max-width: 44ch;
-}
-
-.vx-signin-panel {
-  display: grid;
-  place-items: center;
-  overflow: auto;
-  padding: 32px;
-}
-
-.vx-signin-card {
-  width: min(380px, 100%);
-  animation: rise 280ms var(--ease);
-}
-
-.vx-signin-card h1 {
-  font-size: 1.875rem;
-  letter-spacing: -0.03em;
-}
-
-.vx-signin-lead {
-  margin: 6px 0 26px;
-  color: var(--muted);
-}
-
-.vx-signin-notice {
-  margin: -8px 0 20px;
-  padding: 11px 14px;
-  border-radius: var(--radius);
-  background: var(--soft);
-  font-size: 0.8125rem;
-}
-
-.vx-signin-card label {
-  display: block;
-  margin-bottom: 7px;
-  color: var(--muted);
-  font-size: 0.8125rem;
-  font-weight: 600;
+.vx-signin-card form > .wm-link {
+  align-self: flex-start;
 }
 
 .vx-key-field {
   display: flex;
   align-items: center;
-  gap: 10px;
-  height: 50px;
-  padding: 0 8px 0 15px;
-  border: 1.5px solid var(--line-strong);
-  border-radius: 14px;
+  gap: 8px;
+  height: 2.5rem;
+  padding: 0 12px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
   background: var(--field);
-  color: var(--faint);
-  transition:
-    border-color var(--fast),
-    box-shadow var(--fast);
 }
 
 .vx-key-field:focus-within {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 4px var(--soft);
+  border-color: var(--focus);
+  outline: 1px solid var(--focus);
 }
 
 .vx-key-field[data-invalid] {
-  border-color: var(--danger);
+  border-color: var(--warn);
 }
 
 .vx-key-field input {
   flex: 1;
   min-width: 0;
   height: 100%;
+  padding: 0;
   border: 0;
-  background: none;
-  color: var(--text);
-  font: 500 1.0625rem var(--mono);
-  letter-spacing: 0.04em;
+  outline: none;
+  background: transparent;
+  font: 400 var(--text-16) var(--mono);
   user-select: text;
 }
 
-.vx-key-field input:focus-visible {
-  outline: none;
-}
-
-.vx-key-field[data-code="totp"] input {
-  font-size: 1.375rem;
-  letter-spacing: 0.4em;
-}
-
-.vx-key-progress {
-  display: flex;
-  gap: 5px;
-  margin: 10px 2px 0;
-}
-
-.vx-key-progress i {
-  flex: 1;
-  height: 3px;
-  border-radius: 99px;
-  background: var(--accent);
-  transform-origin: left;
-  transition: transform var(--normal) var(--ease);
-}
-
-.vx-signin-card .wm-field-error {
-  margin-top: 12px;
-}
-
 .vx-signin-submit {
-  width: 100%;
-  min-height: 46px !important;
-  margin-top: 18px;
-  border-radius: 14px !important;
-  font-size: 0.9375rem !important;
+  min-height: 2.25rem;
 }
 
-.vx-signin-help {
-  margin: 16px 0;
-  color: var(--faint);
-  font-size: 0.8125rem;
-}
-
-.vx-signin-other {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 20px;
-  margin-top: 18px;
-}
-
+.vx-signin-other,
 .vx-signin-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 18px;
-}
-
-.vx-passkey {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.vx-passkey-intro {
-  display: flex;
-  gap: 14px;
-  color: var(--muted);
-  font-size: 0.8125rem;
-}
-
-.vx-passkey-intro svg {
-  color: var(--accent);
-}
-
-.vx-passkey-waiting {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 20px;
-  border-radius: 16px;
-  background: var(--soft);
-}
-
-.vx-passkey-label,
-.vx-passkey-status {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--muted);
-  font-size: 0.8125rem;
-}
-
-.vx-passkey-code {
-  font: 700 2rem var(--mono);
-  letter-spacing: 0.08em;
-}
-
-.vx-passkey-pulse {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--accent);
-  animation: breathe 1.4s ease-in-out infinite;
-}
-
-.vx-sheet-head {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  gap: 14px;
-}
-
-.vx-sheet-icon {
-  color: var(--accent);
-}
-
-.vx-sheet-text,
-.vx-sheet-foot {
-  color: var(--muted);
-  font-size: 0.8125rem;
-}
-
-.vx-verify-body {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.vx-verify-image,
-.vx-verify-form {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.vx-verify-image img {
-  border-radius: 12px;
-  background: #fff;
-}
-
-.vx-progress {
-  height: 4px;
-  overflow: hidden;
-  border-radius: 99px;
-  background: var(--pressed);
-}
-
-.vx-progress i {
-  display: block;
-  height: 100%;
-  background: var(--accent);
-  transform-origin: left;
-  transition: transform 250ms linear;
+  gap: 8px 16px;
 }

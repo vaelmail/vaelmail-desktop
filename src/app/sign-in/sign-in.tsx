@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowUpRightIcon, EyeIcon, EyeSlashIcon, KeyIcon } from "@phosphor-icons/react";
 import { bridge, BridgeError } from "@/lib/bridge";
 import type { SessionEndReason } from "@/lib/bridge/events";
 import type { SessionOutcome } from "@/lib/bridge/session";
 import { Button } from "@/ui/controls";
-import { BrandMark } from "@/shell/brand";
 import { Wallpaper } from "@/shell/wallpaper";
 import { useSession } from "../session";
 import { PasskeyStep } from "./passkey-step";
@@ -119,23 +117,13 @@ export function SignIn() {
 
   return (
     <div className="vx-signin">
-      <aside className="vx-signin-art" aria-hidden>
-        <Wallpaper />
-        <div className="vx-signin-art-copy">
-          <BrandMark size={40} />
-          <p>Mail without a phone number.</p>
-          <span>
-            Your account is a 16-digit number. VaelMail never asks for your name, a phone number or
-            another email address.
-          </span>
-        </div>
-      </aside>
+      <Wallpaper />
       <section className="vx-signin-panel">
         <div className="vx-signin-card" key={step}>
-          <h1>{twoFactor ? "One more step" : "Sign in"}</h1>
-          <p className="vx-signin-lead">
+          <h1>{twoFactor ? "One more step" : "Sign in to VaelMail"}</h1>
+          <p>
             {step === "key"
-              ? "Use the account number you got when you signed up."
+              ? "Use the 16-digit account number you got when you signed up."
               : step === "totp"
                 ? "Type the six digits from your authenticator app."
                 : step === "recovery"
@@ -143,7 +131,7 @@ export function SignIn() {
                   : "Confirm that it is you with your passkey."}
           </p>
           {notice && step === "key" && (
-            <p role="status" className="vx-signin-notice">
+            <p role="status" className="wm-notice" data-tone="plain">
               {notices[notice]}
             </p>
           )}
@@ -151,7 +139,6 @@ export function SignIn() {
             <form onSubmit={submitKey} noValidate aria-busy={busy}>
               <label htmlFor="account-number">Account number</label>
               <div className="vx-key-field" data-invalid={!!error || undefined}>
-                <KeyIcon size={18} aria-hidden />
                 <input
                   id="account-number"
                   ref={field}
@@ -172,26 +159,16 @@ export function SignIn() {
                 />
                 <button
                   type="button"
-                  className="vx-icon-button"
+                  className="wm-link"
                   aria-label={revealed ? "Hide the number" : "Show the number"}
-                  title={revealed ? "Hide the number" : "Show the number"}
                   aria-pressed={revealed}
                   disabled={busy}
                   onClick={() => setRevealed((current) => !current)}
                 >
-                  {revealed ? <EyeSlashIcon size={17} /> : <EyeIcon size={17} />}
+                  {revealed ? "Hide" : "Show"}
                 </button>
               </div>
-              <div className="vx-key-progress" aria-hidden>
-                {Array.from({ length: 4 }, (_, group) => (
-                  <i
-                    key={group}
-                    style={{
-                      transform: `scaleX(${Math.max(0, Math.min(4, key.length - group * 4)) / 4})`,
-                    }}
-                  />
-                ))}
-              </div>
+              <p className="wm-help">{key.length} of 16 digits</p>
               {error && (
                 <p className="wm-field-error" role="alert">
                   {error}
@@ -200,12 +177,11 @@ export function SignIn() {
               <Button type="submit" primary busy={busy} className="vx-signin-submit">
                 {busy ? "Checking…" : "Sign in"}
               </Button>
-              <p id="signin-help" className="vx-signin-help">
-                Nobody can look up a lost number, not even us. Backup codes only replace your second
-                step.
+              <p id="signin-help" className="wm-muted">
+                Nobody can look up a lost number, not even us.
               </p>
-              <button type="button" className="vx-link" onClick={register}>
-                Make a new account <ArrowUpRightIcon size={14} aria-hidden />
+              <button type="button" className="wm-link" onClick={register}>
+                Make a new account on vaelmail.com
               </button>
             </form>
           ) : step === "passkey" ? (
@@ -253,21 +229,21 @@ export function SignIn() {
               </Button>
               <div className="vx-signin-other">
                 {step === "totp" && (
-                  <button type="button" className="vx-link" onClick={() => choose("recovery")}>
+                  <button type="button" className="wm-link" onClick={() => choose("recovery")}>
                     Use a backup code
                   </button>
                 )}
                 {step === "recovery" && methods.includes("totp") && (
-                  <button type="button" className="vx-link" onClick={() => choose("totp")}>
+                  <button type="button" className="wm-link" onClick={() => choose("totp")}>
                     Use the app
                   </button>
                 )}
                 {methods.includes("passkey") && (
-                  <button type="button" className="vx-link" onClick={() => choose("passkey")}>
+                  <button type="button" className="wm-link" onClick={() => choose("passkey")}>
                     Use a passkey
                   </button>
                 )}
-                <button type="button" className="vx-link" onClick={restart}>
+                <button type="button" className="wm-link" onClick={restart}>
                   Start over
                 </button>
               </div>

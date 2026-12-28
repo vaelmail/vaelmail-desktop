@@ -63,12 +63,11 @@ export function NumberCheck({ hasCodes, real }: { hasCodes: boolean; real: boole
     }
   }
   return (
-    <form className="da-number-check" onSubmit={check} aria-busy={busy}>
-      <p>Take the copy you saved and type it here. Nothing changes and you stay signed in.</p>
+    <form className="wm-form wm-number-check" onSubmit={check} aria-busy={busy}>
       {hasCodes && (
-        <div role="radiogroup" aria-label="What do you want to check?">
+        <div className="wm-row" role="radiogroup" aria-label="What do you want to check?">
           {(["number", "code"] as const).map((option) => (
-            <label key={option}>
+            <label key={option} className="wm-check-label">
               <input
                 type="radio"
                 name={id}
@@ -85,9 +84,11 @@ export function NumberCheck({ hasCodes, real }: { hasCodes: boolean; real: boole
         </div>
       )}
       <label htmlFor={id + "-value"}>
-        {number ? "The number you saved" : "One of your backup codes"}
+        {number
+          ? "Check the number you wrote down. Nothing changes."
+          : "Check one of your backup codes. It stays unused."}
       </label>
-      <div>
+      <div className="wm-inline-field">
         <input
           id={id + "-value"}
           type="text"
@@ -104,7 +105,7 @@ export function NumberCheck({ hasCodes, real }: { hasCodes: boolean; real: boole
           }}
           aria-describedby={id + "-result"}
         />
-        <Button type="submit" primary busy={busy}>
+        <Button type="submit" busy={busy}>
           Check
         </Button>
       </div>

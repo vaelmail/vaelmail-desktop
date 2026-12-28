@@ -2,8 +2,6 @@ import type { Editor } from "@tiptap/react";
 import {
   ArrowUUpLeftIcon,
   ArrowUUpRightIcon,
-  CheckIcon,
-  CircleNotchIcon,
   LinkIcon,
   ListBulletsIcon,
   TextBIcon,
@@ -47,37 +45,25 @@ export function ComposeAttachments({
   onRetry: (upload: PendingUpload) => void;
   onCancel: (upload: PendingUpload) => void;
 }) {
+  if (!attachments.length && !uploads.length) return null;
   return (
-    <div className="wm-compose-files">
-      {!!attachments.length && (
-        <p className="wm-compose-note">
-          {attachments.length === 1 ? "1 file" : attachments.length + " files"},{" "}
-          {sizeText(attachments.reduce((sum, f) => sum + f.bytes, 0))}
-        </p>
-      )}
+    <ul className="wm-files wm-compose-files" aria-label="Files">
       {attachments.map((f) => (
-        <div key={f.id} className="wm-file">
-          <span>
-            <strong>{f.name}</strong>
-            <small>{sizeText(f.bytes)}</small>
-          </span>
+        <li key={f.id}>
+          <span className="wm-file-name">{f.name}</span>
+          <span>{sizeText(f.bytes)}</span>
           <IconButton label={"Remove " + f.name} onClick={() => onRemove(f)}>
             <XIcon size={16} />
           </IconButton>
-        </div>
+        </li>
       ))}
       {uploads.map((u) => (
-        <div className="wm-file" key={u.id}>
-          <span>
-            <strong>{u.name}</strong>
-            <small role={u.state === "failed" ? "alert" : undefined}>
-              {u.state === "failed"
-                ? u.reason || "The file could not be added."
-                : u.progress + "% added"}
-            </small>
-            {u.state === "uploading" && (
-              <progress value={u.progress} max={100} aria-label={"Adding " + u.name} />
-            )}
+        <li key={u.id} data-failed={u.state === "failed" || undefined}>
+          <span className="wm-file-name">{u.name}</span>
+          <span role={u.state === "failed" ? "alert" : undefined}>
+            {u.state === "failed"
+              ? u.reason || "The file could not be added."
+              : u.progress + "% added"}
           </span>
           {u.state === "failed" && !fileProblem(u.file.size) && (
             <Button onClick={() => onRetry(u)}>Try again</Button>
@@ -88,84 +74,71 @@ export function ComposeAttachments({
           >
             <XIcon size={16} />
           </IconButton>
-        </div>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }
+
+export const saveText: Record<string, string> = {
+  saved: "Saved",
+  saving: "Saving…",
+  "save failed": "Could not save",
+};
 
 export function FormattingToolbar({
   editor,
   formatting,
-  plain,
-  status,
   onLink,
 }: {
   editor: Editor | null;
   formatting: Formatting | undefined;
-  plain: boolean;
-  status: string;
   onLink: () => void;
 }) {
   return (
     <div className="wm-compose-format" role="toolbar" aria-label="Text style">
-      {!plain && (
-        <>
-          <IconButton
-            label="Bold"
-            aria-pressed={formatting?.bold}
-            onClick={() => editor?.chain().focus().toggleBold().run()}
-          >
-            <TextBIcon size={18} />
-          </IconButton>
-          <IconButton
-            label="Italic"
-            aria-pressed={formatting?.italic}
-            onClick={() => editor?.chain().focus().toggleItalic().run()}
-          >
-            <TextItalicIcon size={18} />
-          </IconButton>
-          <IconButton
-            label="Bullet list"
-            aria-pressed={formatting?.list}
-            onClick={() => editor?.chain().focus().toggleBulletList().run()}
-          >
-            <ListBulletsIcon size={18} />
-          </IconButton>
-          <IconButton
-            label={formatting?.link ? "Change link" : "Add link"}
-            aria-pressed={formatting?.link}
-            onClick={() => onLink()}
-          >
-            <LinkIcon size={18} />
-          </IconButton>
-          <IconButton
-            label="Undo typing"
-            disabled={!formatting?.undo}
-            onClick={() => editor?.chain().focus().undo().run()}
-          >
-            <ArrowUUpLeftIcon size={17} />
-          </IconButton>
-          <IconButton
-            label="Redo typing"
-            disabled={!formatting?.redo}
-            onClick={() => editor?.chain().focus().redo().run()}
-          >
-            <ArrowUUpRightIcon size={17} />
-          </IconButton>
-        </>
-      )}
-      <span className="wm-save-status" aria-live="polite">
-        {status === "saved" && <CheckIcon size={13} />}
-        {status === "saving" && <CircleNotchIcon size={13} className="wm-spin" />}
-        {status === "saved"
-          ? "Saved"
-          : status === "saving"
-            ? "Saving…"
-            : status === "save failed"
-              ? "Could not save"
-              : "Not saved yet"}
-      </span>
+      <IconButton
+        label="Bold"
+        aria-pressed={formatting?.bold}
+        onClick={() => editor?.chain().focus().toggleBold().run()}
+      >
+        <TextBIcon size={16} />
+      </IconButton>
+      <IconButton
+        label="Italic"
+        aria-pressed={formatting?.italic}
+        onClick={() => editor?.chain().focus().toggleItalic().run()}
+      >
+        <TextItalicIcon size={16} />
+      </IconButton>
+      <IconButton
+        label="Bullet list"
+        aria-pressed={formatting?.list}
+        onClick={() => editor?.chain().focus().toggleBulletList().run()}
+      >
+        <ListBulletsIcon size={16} />
+      </IconButton>
+      <IconButton
+        label={formatting?.link ? "Change link" : "Add link"}
+        aria-pressed={formatting?.link}
+        onClick={onLink}
+      >
+        <LinkIcon size={16} />
+      </IconButton>
+      <IconButton
+        label="Undo typing"
+        disabled={!formatting?.undo}
+        onClick={() => editor?.chain().focus().undo().run()}
+      >
+        <ArrowUUpLeftIcon size={16} />
+      </IconButton>
+      <IconButton
+        label="Redo typing"
+        disabled={!formatting?.redo}
+        onClick={() => editor?.chain().focus().redo().run()}
+      >
+        <ArrowUUpRightIcon size={16} />
+      </IconButton>
     </div>
   );
 }

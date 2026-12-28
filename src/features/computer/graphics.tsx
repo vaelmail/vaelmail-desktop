@@ -5,9 +5,9 @@ import { useAppInfo } from "./use-app-info";
 import { useDesktopSettings } from "./use-desktop-settings";
 
 const states = {
-  full: "Right now: the fast way.",
-  adjusted: "Right now: the fast way, with a small change for your graphics card.",
-  compatible: "Right now: the safe way.",
+  full: "In use now: fast.",
+  adjusted: "In use now: fast, with a small change for your graphics card.",
+  compatible: "In use now: safe.",
 };
 
 export function GraphicsSection() {
@@ -17,11 +17,11 @@ export function GraphicsSection() {
 
   return (
     <SettingRow
-      title="Drawing the window"
-      description={`If VaelMail ever closes by itself, the next start uses the safe way. ${states[info.graphics]} Changes work after a restart.`}
+      title="Graphics"
+      description={`${states[info.graphics]} Choose Safe if the window stays empty or closes by itself. It counts from the next start.`}
     >
       <VaelSelect
-        aria-label="Drawing the window"
+        aria-label="Graphics"
         value={settings.graphics}
         onChange={(event) =>
           void update((current) => ({
@@ -30,9 +30,9 @@ export function GraphicsSection() {
           }))
         }
       >
-        <option value="auto">Choose for me</option>
-        <option value="full">Always the fast way</option>
-        <option value="compatible">Always the safe way</option>
+        <option value="auto">Automatic</option>
+        <option value="full">Fast</option>
+        <option value="compatible">Safe</option>
       </VaelSelect>
     </SettingRow>
   );

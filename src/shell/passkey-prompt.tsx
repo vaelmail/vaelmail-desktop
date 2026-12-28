@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { FingerprintIcon, XIcon } from "@phosphor-icons/react";
+import { XIcon } from "@phosphor-icons/react";
 import { usePasskeyPrompt } from "@/lib/bridge";
 import { Button } from "@/ui/controls";
 
@@ -30,7 +30,7 @@ export function PasskeyPrompt() {
     >
       <Dialog.Portal>
         <Dialog.Backdrop className="wm-backdrop" />
-        <Dialog.Popup className="wm-dialog vx-passkey-dialog">
+        <Dialog.Popup className="wm-dialog">
           <div className="wm-modal-heading">
             <div>
               <Dialog.Title className="wm-title">Confirm with your passkey</Dialog.Title>
@@ -39,17 +39,11 @@ export function PasskeyPrompt() {
               </Dialog.Description>
             </div>
             <Dialog.Close className="wm-icon" aria-label="Cancel">
-              <XIcon size={18} />
+              <XIcon size={16} />
             </Dialog.Close>
           </div>
           <div className="vx-passkey" aria-live="polite">
-            <div className="vx-passkey-intro">
-              <FingerprintIcon size={32} weight="duotone" aria-hidden />
-              <p>
-                Passkeys belong to vaelmail.com, so your browser checks them. Approve there, and
-                this goes on by itself.
-              </p>
-            </div>
+            <p>Approve there, and this goes on by itself.</p>
             {prompt.phase === "waiting" ? (
               <div className="vx-passkey-waiting">
                 <span className="vx-passkey-label">Check that the browser shows</span>
@@ -57,7 +51,6 @@ export function PasskeyPrompt() {
                   {prompt.code.slice(0, 3)} {prompt.code.slice(3)}
                 </strong>
                 <span className="vx-passkey-status">
-                  <span className="vx-passkey-pulse" aria-hidden />
                   Waiting for you, {remaining(prompt.deadline)}
                 </span>
               </div>

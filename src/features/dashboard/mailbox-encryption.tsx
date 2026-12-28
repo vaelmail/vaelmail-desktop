@@ -1,11 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  DownloadSimpleIcon,
-  LockSimpleIcon,
-  LockSimpleOpenIcon,
-  WarningIcon,
-} from "@phosphor-icons/react";
 import { ApiError } from "@/lib/mail/client";
 import { Button, Confirm } from "@/ui/controls";
 import { useMail } from "@/features/mailbox/context";
@@ -73,13 +67,6 @@ const titles: Record<Flow, string> = {
   contact: "Add someone's public key",
   export: "Save your OpenPGP private key",
   disable: "Turn off the encrypted mailbox",
-};
-
-const stateLabels: Record<EncryptionStatus["state"], string> = {
-  off: "off",
-  enabled: "on",
-  migrating: "turning on...",
-  disabling: "turning off...",
 };
 
 function migrateErrorCopy(error: string, direction: "encrypt" | "decrypt") {
@@ -295,11 +282,7 @@ export function MailboxEncryption() {
     });
   return (
     <>
-      <AccountSection
-        title="Encrypted mailbox"
-        id="setting-mailbox-encryption"
-        description="You do not need it. When on, stored mail needs a key that only you have."
-      >
+      <AccountSection title="Encrypted mailbox" id="setting-mailbox-encryption">
         <EncryptionSwitch
           status={s}
           onTurnOn={() => open("enable")}
@@ -348,11 +331,11 @@ export function MailboxEncryption() {
           </div>
         ) : (
           <form
-            className="wm-form da-security-form"
+            className="wm-form"
             onSubmit={(e) => {
               e.preventDefault();
               e.currentTarget
-                .querySelector<HTMLButtonElement>(".da-dialog-actions button.primary")
+                .querySelector<HTMLButtonElement>(".wm-modal-actions button.primary")
                 ?.click();
             }}
           >
@@ -389,7 +372,7 @@ export function MailboxEncryption() {
                 <label>
                   Public key
                   <textarea
-                    className="da-armor-input"
+                    className="wm-armor"
                     rows={8}
                     spellCheck={false}
                     autoComplete="off"
@@ -409,9 +392,7 @@ export function MailboxEncryption() {
             )}
             {flow === "disable" && step === "verify" && (
               <>
-                <div className="da-step-label">
-                  Step 2 of 2<span>Confirm it&#39;s you</span>
-                </div>
+                <div className="wm-step">Step 2 of 2</div>
                 <p>
                   You need your mailbox key and your account number
                   {account.security.twoFactor ? ", plus a code" : ""}.
@@ -456,9 +437,7 @@ export function MailboxEncryption() {
             )}
             {(flow === "enable" || flow === "change") && step === "verify" && (
               <>
-                <div className="da-step-label">
-                  Step 1 of 3<span>Confirm it&#39;s you</span>
-                </div>
+                <div className="wm-step">Step 1 of 3</div>
                 {flow === "enable" ? (
                   <>
                     <p>
@@ -468,11 +447,10 @@ export function MailboxEncryption() {
                     </p>
                     {imapClients > 0 && (
                       <>
-                        <div className="da-enc-warning" role="note">
-                          <WarningIcon size={18} aria-hidden />
+                        <div className="wm-notice" data-tone="bad" role="note">
                           <p>{imapClientsWarning(imapClients)}</p>
                         </div>
-                        <label className="da-checkbox">
+                        <label className="wm-check-label">
                           <input
                             type="checkbox"
                             checked={imapAck}
@@ -490,7 +468,7 @@ export function MailboxEncryption() {
                       You need your mailbox key. The new one is shown once. It takes over after you
                       confirm you saved it. Other browsers then need the new key.
                     </p>
-                    <p className="da-small">{oldKeyCopy(days)}</p>
+                    <p className="wm-help">{oldKeyCopy(days)}</p>
                     <label>
                       Current mailbox key
                       <input
@@ -520,11 +498,9 @@ export function MailboxEncryption() {
             )}
             {issued && step === "save" && (
               <>
-                <div className="da-step-label">
-                  Step 2 of 3<span>Save your mailbox key</span>
-                </div>
+                <div className="wm-step">Step 2 of 3</div>
                 <MailboxKeyDisplay groups={groups} />
-                <div className="da-inline-actions">
+                <div className="wm-row">
                   <CopyButton value={groups.join("-")} label="Copy key" />
                   <Button
                     onClick={() =>
@@ -534,12 +510,10 @@ export function MailboxEncryption() {
                       )
                     }
                   >
-                    <DownloadSimpleIcon size={16} aria-hidden />
                     Download as text
                   </Button>
                 </div>
-                <div className="da-enc-warning" role="note">
-                  <WarningIcon size={18} aria-hidden />
+                <div className="wm-notice" data-tone="bad" role="note">
                   <p>
                     If you lose this key, your encrypted mail and your OpenPGP private key are gone
                     for good. We keep no copy. Support cannot get it back.
@@ -554,14 +528,12 @@ export function MailboxEncryption() {
             )}
             {issued && step === "confirm" && (
               <>
-                <div className="da-step-label">
-                  Step 3 of 3<span>Check you saved it</span>
-                </div>
+                <div className="wm-step">Step 3 of 3</div>
                 <p>
                   From your saved copy, type groups {CONFIRM_GROUPS[0]} and {CONFIRM_GROUPS[1]} of
                   your mailbox key.
                 </p>
-                <div className="da-enc-confirm">
+                <div className="wm-pair">
                   {CONFIRM_GROUPS.map((group, i) => (
                     <label key={group}>
                       Group {group}
@@ -583,7 +555,7 @@ export function MailboxEncryption() {
                     </label>
                   ))}
                 </div>
-                <label className="da-checkbox">
+                <label className="wm-check-label">
                   <input
                     type="checkbox"
                     checked={saved}
@@ -609,7 +581,7 @@ export function MailboxEncryption() {
                   Your new mailbox key works now. This computer stays unlocked. Other devices need
                   the new key. Mail apps are disconnected.
                 </p>
-                <p className="da-small">{doneNote}</p>
+                <p className="wm-help">{doneNote}</p>
               </>
             )}
             <InlineError message={error} />
@@ -639,7 +611,6 @@ export function MailboxEncryption() {
                     })
                   }
                 >
-                  <DownloadSimpleIcon size={16} aria-hidden />
                   Save private key
                 </Button>
               )}
@@ -751,7 +722,7 @@ export function MailboxEncryption() {
 
 function MailboxKeyDisplay({ groups }: { groups: string[] }) {
   return (
-    <ol className="da-mailbox-key" aria-label="Your mailbox key, 8 groups">
+    <ol className="wm-mailbox-key" aria-label="Your mailbox key, 8 groups">
       {groups.map((group, i) => (
         <li key={i}>
           <span aria-hidden>{i + 1}</span>
@@ -770,11 +741,11 @@ function EncryptionExplainer({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="da-enc-explainer">
-      <details className="da-enc-more">
+    <div>
+      <details className="wm-more">
         <summary>What changes exactly?</summary>
-        <div className="da-enc-table-scroll">
-          <table className="da-enc-table">
+        <div className="wm-table-frame">
+          <table className="wm-table">
             <caption className="sr-only">What changes when you turn it on</caption>
             <thead>
               <tr>
@@ -817,7 +788,7 @@ function EncryptionExplainer({
             </tbody>
           </table>
         </div>
-        <ul className="da-enc-points">
+        <ul className="wm-bullets">
           <li>
             You see your mailbox key once. If you lose it, your encrypted mail is gone for good.
             Support cannot help.
@@ -856,16 +827,16 @@ function EncryptionSwitch({
   const on = status.state !== "off";
   const detail =
     status.state === "off"
-      ? "Off. VaelMail servers can read your stored mail. On, stored mail needs your key. If you lose the key, the mail is gone for good."
+      ? "Our servers can read your stored mail. Turn this on and only your key opens it. If you lose the key, that mail is gone for good."
       : status.state === "enabled"
         ? "Stored mail is locked with your mailbox key. Turning it off needs that key and your account number."
         : status.state === "migrating"
           ? "Your mail is being encrypted. Turning it off now cancels that."
           : "Your mail is being made readable again. This cannot be stopped. You can turn encryption on later with a new key.";
   return (
-    <div className="da-setting-row da-enc-switch">
+    <div className="wm-line">
       <div>
-        <h3 id={id + "-label"}>Encrypted mailbox: {stateLabels[status.state]}</h3>
+        <h3 id={id + "-label"}>Lock my stored mail with my own key</h3>
         <p id={id + "-detail"}>{detail}</p>
       </div>
       <input
@@ -893,15 +864,13 @@ function DisableExplainer({
 }) {
   return (
     <>
-      <div className="da-step-label">
-        Step 1 of 2<span>What changes</span>
-      </div>
+      <div className="wm-step">Step 1 of 2</div>
       <p>
         {cancelling
           ? "Your mail is still being encrypted. Cancelling stops that and turns encryption off:"
           : "When you turn it off:"}
       </p>
-      <ul className="da-enc-points">
+      <ul className="wm-bullets">
         <li>
           Our servers can read your mail again, with subjects, people and first lines. So can new
           backups.
@@ -918,7 +887,7 @@ function DisableExplainer({
         </li>
       </ul>
       {status.pgp && (
-        <div className="da-setting-row">
+        <div className="wm-line">
           <div>
             <h3>Save your OpenPGP private key first</h3>
             <p>
@@ -928,7 +897,6 @@ function DisableExplainer({
             </p>
           </div>
           <Button disabled={!status.unlocked} onClick={onExport}>
-            <DownloadSimpleIcon size={16} aria-hidden />
             Save my private key
           </Button>
         </div>
@@ -949,7 +917,7 @@ function EncryptionDisabling({
   const error = status.migrate?.error;
   return (
     <>
-      <div className="da-enc-progress" aria-labelledby={id + "-progress"}>
+      <div className="wm-progress" aria-labelledby={id + "-progress"}>
         <p id={id + "-progress"} role="status">
           {error
             ? migrateErrorCopy(error, "decrypt")
@@ -965,11 +933,10 @@ function EncryptionDisabling({
         />
         {!status.unlocked ? (
           <>
-            <p className="da-small">
+            <p className="wm-help">
               This computer is locked. Unlock with your mailbox key to go on and to read the rest.
             </p>
             <Button primary onClick={openUnlockPrompt}>
-              <LockSimpleOpenIcon size={16} aria-hidden />
               Unlock to continue
             </Button>
           </>
@@ -1005,18 +972,14 @@ function EncryptionOn({
   const migrateError = status.migrate?.error;
   return (
     <>
-      <div className="da-setting-row">
+      <div className="wm-line">
         <div>
           <h3>
-            {migrating ? "Encrypting your mail" : "This computer"}{" "}
-            <span className={"da-status-pill" + (status.unlocked ? " enabled" : "")}>
-              {status.unlocked ? (
-                <LockSimpleOpenIcon size={13} aria-hidden />
-              ) : (
-                <LockSimpleIcon size={13} aria-hidden />
-              )}
-              {status.unlocked ? "Unlocked" : "Locked"}
-            </span>
+            {migrating
+              ? "Encrypting your mail"
+              : status.unlocked
+                ? "Unlocked on this computer"
+                : "Locked on this computer"}
           </h3>
           <p>
             {status.unlocked
@@ -1036,18 +999,16 @@ function EncryptionOn({
                 .finally(() => setBusy(false));
             }}
           >
-            <LockSimpleIcon size={16} aria-hidden />
             Lock now
           </Button>
         ) : (
           <Button primary onClick={openUnlockPrompt}>
-            <LockSimpleOpenIcon size={16} aria-hidden />
             Unlock
           </Button>
         )}
       </div>
       {migrating && (
-        <div className="da-enc-progress" aria-labelledby={id + "-progress"}>
+        <div className="wm-progress" aria-labelledby={id + "-progress"}>
           <p id={id + "-progress"}>
             {migrateError
               ? migrateErrorCopy(migrateError, "encrypt")
@@ -1067,31 +1028,25 @@ function EncryptionOn({
         </div>
       )}
       <InlineError message={error} />
-      <div className="da-setting-row">
+      <div className="wm-line">
         <div>
           <h3>Change mailbox key</h3>
-          <p>
-            You need your current key and account number. Save the new key the same way.{" "}
-            {oldKeyCopy(backupRetention(status))}
-          </p>
+          <p>{oldKeyCopy(backupRetention(status))}</p>
         </div>
         <Button disabled={!status.unlocked} onClick={onChangeKey}>
           Change key
         </Button>
       </div>
       {status.pgp && (
-        <div className="da-setting-row">
+        <div className="wm-line">
           <div>
             <h3>Your OpenPGP key</h3>
-            <p>
-              People can find it by your main address and send you encrypted mail. Aliases are not
-              on it. The private part is locked with your mailbox key.
-            </p>
-            <code className="da-fingerprint" translate="no">
+            <p>People find it by your main address. Your other addresses are not on it.</p>
+            <code className="wm-fingerprint" translate="no">
               {formatFingerprint(status.pgp.fingerprint)}
             </code>
           </div>
-          <div className="da-inline-actions">
+          <div className="wm-row">
             <Button
               busy={downloading}
               onClick={() => {
@@ -1110,7 +1065,6 @@ function EncryptionOn({
                   .finally(() => setDownloading(false));
               }}
             >
-              <DownloadSimpleIcon size={16} aria-hidden />
               Download public key
             </Button>
             <Button onClick={onExport}>Save my private key</Button>
@@ -1118,17 +1072,14 @@ function EncryptionOn({
         </div>
       )}
       {status.pgp && (
-        <div className="da-setting-row">
+        <div className="wm-line">
           <div>
             <h3>Offline reading tool</h3>
-            <p>
-              One file that opens your downloaded mail with your private key, on your own computer.
-              Download it and open it from there.
-            </p>
+            <p>One file that opens your downloaded mail with your private key, without us.</p>
             {OFFLINE_TOOL_SHA256 && (
-              <p className="da-small">
+              <p className="wm-help">
                 Before opening the file, check that its SHA-256 is{" "}
-                <code className="da-fingerprint" translate="no">
+                <code className="wm-fingerprint" translate="no">
                   {OFFLINE_TOOL_SHA256}
                 </code>{" "}
                 (for example with <code>shasum -a 256 vael-decrypt.html</code>).
@@ -1136,7 +1087,6 @@ function EncryptionOn({
             )}
           </div>
           <a className="wm-button" href="/tools/vael-decrypt.html" download="vael-decrypt.html">
-            <DownloadSimpleIcon size={16} aria-hidden />
             Download the tool
           </a>
         </div>
@@ -1154,31 +1104,28 @@ function ContactKeys({ onAdd }: { onAdd: () => void }) {
     retry: false,
   });
   return (
-    <div className="da-enc-contacts">
-      <div className="da-setting-row">
+    <div className="wm-contact-keys">
+      <div className="wm-line">
         <div>
           <h3>Other people&apos;s keys</h3>
-          <p>Public keys you added yourself. VaelMail also finds keys on its own.</p>
         </div>
         <Button onClick={onAdd}>Add a key</Button>
       </div>
       {keys.isPending && (
-        <p className="da-muted" role="status">
+        <p className="wm-muted" role="status">
           Loading keys...
         </p>
       )}
       {keys.error && <InlineError message="We could not load the keys." />}
       {keys.data && !keys.data.length && (
-        <p className="da-empty-message">
-          No keys yet. Add one to send encrypted mail to someone outside VaelMail.
-        </p>
+        <p className="wm-muted">Add one to send encrypted mail to someone outside VaelMail.</p>
       )}
       {keys.data?.map((key: ContactKey) => (
-        <div className="da-setting-row" key={key.id}>
+        <div className="wm-line" key={key.id}>
           <div>
             <h3 data-sensitive>{key.email}</h3>
             <p>
-              <code className="da-fingerprint" translate="no">
+              <code className="wm-fingerprint" translate="no">
                 {formatFingerprint(key.fingerprint)}
               </code>
               {key.createdAt ? ". Added " + dateLabel(key.createdAt) : ""}

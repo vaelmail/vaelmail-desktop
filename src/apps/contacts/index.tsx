@@ -1,9 +1,9 @@
-import { ResourcesPanel } from "@/features/mail/resources";
+import { Contacts } from "@/features/contacts/contacts";
 
 export default function ContactsApp() {
   return (
-    <div className="wm vx-page">
-      <ResourcesPanel collection="contacts" />
+    <div className="wm">
+      <Contacts />
     </div>
   );
 }

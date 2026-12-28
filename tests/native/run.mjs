@@ -13,7 +13,7 @@ const failures = [];
 const rows = "document.querySelectorAll('.wm-mail-hit')";
 const heading = "document.querySelector('.wm-subject-heading h1')?.innerText";
 const unread =
-  "Number(document.querySelector('.vx-nav-item[aria-label^=Inbox] .vx-nav-count')?.innerText ?? 0)";
+  "Number(document.querySelector('.vx-folder[aria-label^=Inbox] .vx-folder-count')?.innerText ?? 0)";
 
 const data = (page) => join(page.home, ".local/share/com.vaelmail.desktop");
 
@@ -97,7 +97,11 @@ const steps = {
       `const row = ${rows}[0]; row.click(); return row.querySelector('.wm-mail-subject span').innerText`,
     );
     const gone = `return ![...${rows}].some((row) => row.innerText.includes(${JSON.stringify(first)}))`;
-    await page.click(".wm-reader-toolbar button", "Archive");
+    await page.until(
+      "return !document.querySelector('.vx-tool[data-command=archive]').disabled",
+      "the archive button",
+    );
+    await page.click(".vx-tool", "Archive");
     await page.until(gone, "the message to leave the list");
     await page.click("[data-sonner-toast] [data-button]", "Undo");
     await page.until(gone.replace("return !", "return "), "the message to come back");
@@ -115,21 +119,22 @@ const steps = {
     await page.type(".wm-recipient-input input", "mara@example.org,");
     await page.type(".wm-compose-subject input", "Saturday");
     await page.type(".wm-editor", "See you at eight.");
-    await page.click(".wm-compose-footer button", "Send");
+    await page.click(".wm-compose-bar button", "Send");
     await page.until("return !document.querySelector('.wm-editor')", "the message to leave");
   },
   async "opens every page"(page) {
     const pages = [
-      [".vx-nav-item", "Contacts", "Mara Ellis"],
-      [".vx-nav-item", "Aliases", "letters@vael.pw"],
-      [".vx-nav-item", "Services", "Workshop Weekly"],
-      [".vx-nav-foot button", "Settings", "Appearance"],
+      [".vx-folder", "Contacts", "Mara Ellis"],
+      [".vx-folder", "All addresses", "Who writes here"],
+      [".vx-folder", "Settings", "How it looks"],
+      [".wm-settings-nav a", "Mail", "Name and signature"],
+      [".wm-settings-nav a", "Addresses", "Your own domains"],
+      [".wm-settings-nav a", "Privacy", "Pictures in messages"],
+      [".wm-settings-nav a", "Sign-in", "Two-step sign-in"],
+      [".wm-settings-nav a", "Storage and plan", "How much time"],
       [".wm-settings-nav a", "This computer", "Keep running in the tray"],
-      [".wm-settings-nav a", "Privacy", "Sender logos"],
-      [".wm-settings-nav a", "Password and sign-in", "Two-step sign-in"],
-      [".da-nav a", "Plus and billing", "How much time"],
-      [".da-nav a", "Your data", "Download your things"],
-      [".vx-nav-item", "Inbox", "Mara Ellis"],
+      [".wm-settings-nav a", "Your data", "Download your things"],
+      [".vx-folder", "Inbox", "Mara Ellis"],
     ];
     for (const [selector, label, expected] of pages) {
       await page.click(selector, label);
@@ -141,12 +146,50 @@ const steps = {
       );
     }
   },
+  async "runs commands from the menu"(page) {
+    await page.press(".vx-menu-title");
+    await page.click(".wm-menu-item", "Settings");
+    await page.until(
+      "return document.querySelector('.vx-view:not([hidden])')?.innerText.includes('How it looks')",
+      "the settings page",
+    );
+    await page.click(".vx-folder", "Inbox");
+    await page.press(".vx-menu-title:nth-of-type(3)");
+    await page.click(".wm-menu-item", "One line, in columns");
+    await page.until(
+      "return document.querySelector('.wm-mail-list')?.dataset.lines === 'one'",
+      "one line per message",
+    );
+    await page.press(".vx-menu-title:nth-of-type(3)");
+    await page.click(".wm-menu-item", "Two lines per message");
+    await page.until(
+      "return document.querySelector('.wm-mail-list')?.dataset.lines === 'two'",
+      "two lines per message",
+    );
+  },
+  async "pauses an address from a message"(page) {
+    await page.click(".wm-mail-hit", "Your order is on its way");
+    await page.click(".wm-delivered button", "Pause this address");
+    await page.click(".wm-dialog button", "Pause this address");
+    await page.until(
+      "return document.querySelector('.wm-delivered')?.innerText.includes('(paused)')",
+      "the paused address",
+    );
+    await page.click(".vx-folder", "All addresses");
+    await page.click(".wm-address-table button", "shop.k4d2@vael.pw");
+    await page.click(".wm-detail button", "Turn on again");
+    await page.until(
+      "return !!document.querySelector('.wm-detail')?.innerText.includes('Pause')",
+      "the address to be on again",
+    );
+    await page.click(".vx-folder", "Inbox");
+  },
   async "encrypts the mailbox and opens a sealed message"(page) {
     const cached = () => readdirSync(data(page)).some((name) => /^cache-.*\.db$/.test(name));
     for (let i = 0; i < 40 && !cached(); i += 1) await page.wait(100);
     check(cached(), "the offline copy was never written");
-    await page.click(".vx-nav-foot button", "Settings");
-    await page.click(".wm-settings-nav a", "Password and sign-in");
+    await page.click(".vx-folder", "Settings");
+    await page.click(".wm-settings-nav a", "Privacy");
     await page.click(
       "#setting-mailbox-encryption input[role=switch], #setting-mailbox-encryption .wm-switch",
     );
@@ -155,21 +198,22 @@ const steps = {
     await page.type(".wm-dialog [name=factor]", "123456");
     await page.click(".wm-dialog button", "Show my mailbox key");
     const groups = await page.until(
-      `const found = [...document.querySelectorAll('.da-mailbox-key code')].map((group) => group.textContent.trim());
+      `const found = [...document.querySelectorAll('.wm-mailbox-key code')].map((group) => group.textContent.trim());
        return found.length === 8 && found`,
       "the mailbox key",
     );
     await page.click(".wm-dialog button", "I saved it");
     await page.type(".wm-dialog [name=group3]", groups[2]);
     await page.type(".wm-dialog [name=group7]", groups[6]);
-    await page.click(".wm-dialog .da-checkbox input");
+    await page.click(".wm-dialog .wm-check-label input");
     await page.click(".wm-dialog button", "Turn on");
     await page.until("return !document.querySelector('.wm-dialog')", "encryption to be on", 30_000);
     for (let i = 0; i < 40 && cached(); i += 1) await page.wait(100);
     check(!cached(), "readable mail stayed on disk after encryption was turned on");
 
-    await page.click(".vx-nav-item", "Inbox");
-    await page.click(".wm-list-heading button", "Check for mail");
+    await page.click(".vx-folder", "Inbox");
+    await page.press(".vx-menu-title");
+    await page.click(".wm-menu-item", "Check for mail");
     await page.click(".wm-mail-hit", "Where the spare key is");
     await page.until(
       "return document.querySelector('.wm-pgp-message')?.innerText.includes('under the blue pot')",
@@ -177,8 +221,7 @@ const steps = {
       20_000,
     );
 
-    await page.click(".vx-identity");
-    await page.click(".wm-menu-item", "Lock the mailbox");
+    await page.click(".vx-lock");
     await page.until(
       `return ![...document.querySelectorAll('.vx-view:not([hidden])')]
          .some((view) => view.innerText.includes('blue pot'))`,

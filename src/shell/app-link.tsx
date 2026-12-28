@@ -25,11 +25,9 @@ export function AppLink({ href, onClick, ...props }: ComponentProps<"a"> & { hre
           void bridge.files.openExternal(new URL(href, "https://vaelmail.com").href);
           return;
         }
-        if (target.appId === appId && !instanceId) void navigate(href);
+        if (target.appId === appId && !instanceId) void navigate(target.href);
         else void openHref(href);
       }}
     />
   );
 }
-
-export const WorkspaceLink = AppLink;

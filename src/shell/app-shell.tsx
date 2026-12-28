@@ -1,12 +1,24 @@
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { applications, type AppId } from "@/lib/desktop/registry";
-import type { DesktopWindow } from "@/lib/desktop/windows";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties } from "react";
 import { appComponents, warmApps } from "@/apps";
-import { ComposeDock } from "./compose-dock";
+import { useMail } from "@/features/mailbox/context";
+import { applications } from "@/lib/desktop/registry";
+import type { DesktopWindow } from "@/lib/desktop/windows";
+import { Splitter } from "@/ui/splitter";
+import { useCommands } from "./commands";
+import { Drafts, useDrafts } from "./drafts";
+import { FolderPane } from "./folder-pane";
+import { useCommandKeys } from "./keys";
 import { Launcher } from "./launcher";
-import { Sidebar, useSidebarCollapsed } from "./sidebar";
+import { limits, useLayout } from "./layout";
+import { useMacMenu } from "./mac-menu";
+import { useMailControls } from "./mail-controls";
+import { MenuBar } from "./menu-bar";
+import { platform } from "./platform";
+import { ShortcutsDialog } from "./shortcuts-dialog";
+import { StatusBar } from "./status-bar";
 import { openHref, useDesktop } from "./store";
 import { TitleBar } from "./title-bar";
+import { Toolbar } from "./toolbar";
 import { ViewBoundary } from "./view-boundary";
 import { ViewFrame } from "./view-frame";
 import { ResizeEdges } from "./window-controls";
@@ -29,10 +41,9 @@ function Content({ window }: { window: DesktopWindow }) {
       >
         <Suspense
           fallback={
-            <div className="vx-loading">
-              <span className="vx-spinner" aria-hidden />
-              Loading {applications[window.appId].title.toLowerCase()}…
-            </div>
+            <p className="wm-loading" role="status">
+              Opening {applications[window.appId].title.toLowerCase()}…
+            </p>
           }
         >
           <Component />
@@ -42,15 +53,12 @@ function Content({ window }: { window: DesktopWindow }) {
   );
 }
 
-function currentView(windows: DesktopWindow[]): DesktopWindow | undefined {
-  return windows.findLast((window) => window.appId !== "compose");
-}
-
 export function AppShell({ onSignOut }: { onSignOut: () => void }) {
+  const mail = useMail();
   const windows = useDesktop((state) => state.windows);
   const active = useDesktop((state) => state.active);
   const dispatch = useDesktop((state) => state.dispatch);
-  const [collapsed, setCollapsed] = useSidebarCollapsed();
+  const layout = useLayout();
   const content = useRef<HTMLDivElement>(null);
   const views = useMemo(
     () =>
@@ -59,9 +67,14 @@ export function AppShell({ onSignOut }: { onSignOut: () => void }) {
         .sort((a, b) => a.id.localeCompare(b.id)),
     [windows],
   );
-  const current = currentView(windows);
-  const currentApp: AppId | null = current?.appId ?? null;
+  const current = windows.findLast((window) => window.appId !== "compose");
+  const mailShown = current?.appId === "mail";
   const title = current ? (current.title ?? applications[current.appId].title) : "";
+  const commands = useCommands(mail, mailShown, onSignOut);
+  const { place } = useDrafts(mailShown);
+  const panes = useMailControls((state) => state.controls.panes);
+  useCommandKeys(commands);
+  useMacMenu(commands);
 
   useLayoutEffect(() => {
     const element = content.current;
@@ -85,37 +98,47 @@ export function AppShell({ onSignOut }: { onSignOut: () => void }) {
   }, []);
 
   useEffect(() => {
-    const order = ["mail", "contacts", "aliases", "services", "account", "settings"] as const;
-    const jump = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
-      const index = Number(event.key) - 1;
-      const id = order[index];
-      if (!id) return;
-      event.preventDefault();
-      void openHref(applications[id].href);
-    };
-    window.addEventListener("keydown", jump);
-    return () => window.removeEventListener("keydown", jump);
-  }, []);
-
-  useEffect(() => {
-    document.title = title ? `${title} · VaelMail` : "VaelMail";
+    document.title = title ? `${title}, VaelMail` : "VaelMail";
   }, [title]);
 
+  const sizes = {
+    "--folder-width": layout.folderWidth + "px",
+    "--list-width": layout.listWidth + "px",
+    "--list-height": layout.listHeight + "px",
+  } as CSSProperties;
+
   return (
-    <div className="vx-app" data-sidebar={collapsed ? "collapsed" : "expanded"}>
+    <div
+      className="vx-app"
+      style={sizes}
+      data-platform={platform}
+      data-writing={place ? true : undefined}
+    >
       <ResizeEdges />
-      <TitleBar signedIn />
+      {platform !== "mac" && (
+        <TitleBar>
+          <MenuBar commands={commands} />
+        </TitleBar>
+      )}
+      <Toolbar commands={commands} mailShown={mailShown} />
       <div className="vx-body">
-        <Sidebar
-          current={currentApp}
-          collapsed={collapsed}
-          onCollapse={setCollapsed}
-          onSignOut={onSignOut}
-        />
+        {!layout.foldersHidden && (
+          <>
+            <FolderPane mail={mail} current={current?.appId ?? null} />
+            <Splitter
+              label="Width of the folder pane"
+              value={layout.folderWidth}
+              {...limits.folderWidth}
+              onChange={(folderWidth) => layout.set({ folderWidth })}
+              onReset={() => layout.set({ folderWidth: 208 })}
+            />
+          </>
+        )}
         <main
           className="vx-content"
           ref={content}
+          data-draft={place ?? undefined}
+          data-panes={panes}
           onPointerDownCapture={() => {
             if (current && active !== current.id) dispatch({ type: "activate", id: current.id });
           }}
@@ -130,10 +153,12 @@ export function AppShell({ onSignOut }: { onSignOut: () => void }) {
               <Content window={window} />
             </ViewFrame>
           ))}
-          <ComposeDock render={(window) => <Content window={window} />} />
+          <Drafts mailShown={mailShown} render={(window) => <Content window={window} />} />
         </main>
       </div>
-      <Launcher />
+      <StatusBar mail={mail} mailShown={mailShown} />
+      <Launcher commands={commands} />
+      <ShortcutsDialog />
     </div>
   );
 }

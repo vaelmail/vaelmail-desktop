@@ -149,7 +149,7 @@ function FrameSession({
   return (
     <div className="wm-frame">
       {height > limit && (
-        <div className="wm-long-message">
+        <div className="wm-notice" data-tone="plain">
           <span>
             {expanded ? "Showing the whole message" : "Long message. There is more below."}
           </span>

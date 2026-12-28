@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useMemo } from "react";
 import type { AppId } from "@/lib/desktop/registry";
-import { openHref, runNavigationGuards, useDesktop } from "./store";
+import { runNavigationGuards, useDesktop } from "./store";
 
 export type WindowContextValue = {
   id: string;
@@ -50,10 +50,4 @@ export function useWindowLocation(): WindowLocation {
       navigate,
     };
   }, [href, navigate]);
-}
-
-export function useOpenHref(): (href: string) => void {
-  return useCallback((href: string) => {
-    void openHref(href);
-  }, []);
 }

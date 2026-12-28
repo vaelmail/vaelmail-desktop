@@ -8,5 +8,3 @@ function detect(): Platform {
 }
 
 export const platform: Platform = detect();
-
-export const modifierLabel = platform === "mac" ? "⌘" : "Ctrl";
