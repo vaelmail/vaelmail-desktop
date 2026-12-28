@@ -3,20 +3,13 @@ import { answerLost, numberChangeUnsure } from "@/lib/number-change";
 import { NumberCheck } from "./number-check";
 import { ConnectedApps } from "./connected-apps";
 import { Passkeys } from "./passkeys";
-import { MailboxEncryption } from "./mailbox-encryption";
+import { Checkup } from "./security-checkup";
 import { PanicLock, SecurityEvents } from "./security-events";
-import { AppLink as NextLink } from "@/shell/app-link";
 import Image from "@/ui/image";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { encryptionQueryKey } from "@/lib/encryption/api";
 import { encryptionStatus } from "@/lib/encryption/api";
-import {
-  ArrowRightIcon,
-  DownloadSimpleIcon,
-  ListChecksIcon,
-  ShieldCheckIcon,
-} from "@phosphor-icons/react";
 import { VaelSelect } from "@/ui/select";
 import { Button } from "@/ui/controls";
 import { api, recovery } from "@/lib/mail/client";
@@ -246,160 +239,91 @@ export function ProductionSecurity() {
     (flow === "telegram" && !telegram);
   return (
     <>
-      <div className="da-wrong">
-        <strong>Something wrong?</strong>
-        <NextLink className="wm-button" href="/dashboard/security?control=setting-panic-lock">
-          Lock everything
-        </NextLink>
-      </div>
-      <div className="da-security-summary">
-        <ShieldCheckIcon size={22} aria-hidden />
-        <div>
-          <strong>
-            {account.security.twoFactor ? "Two-step sign-in is on" : "Add a second lock"}
-          </strong>
-          <p>
-            {account.security.twoFactor
-              ? "Keep your account number and backup codes somewhere safe."
-              : "A code from your phone protects you if someone learns your account number."}
-          </p>
-        </div>
-        <span className={"da-status-pill" + (account.security.twoFactor ? " enabled" : "")}>
-          {account.security.twoFactor ? "On" : "Off"}
-        </span>
-      </div>
-      <NextLink className="da-task-row" href="/dashboard/checkup">
-        <span className="da-task-icon">
-          <ListChecksIcon size={20} aria-hidden />
-        </span>
-        <div>
-          <h3>Security checkup</h3>
-          <p>Sign-in, browsers and encryption in one list.</p>
-        </div>
-        <ArrowRightIcon size={18} aria-hidden />
-      </NextLink>
-      <AccountSection
-        title="Two-step sign-in"
-        id="setting-two-factor-authentication"
-        description="A second step when you sign in."
-      >
-        <div className="da-setting-row">
+      <Checkup />
+      <AccountSection title="Two-step sign-in" id="setting-two-factor-authentication">
+        <div className="wm-line">
           <div>
             <h3>Authenticator app</h3>
-            <p>
-              {(account.security.totp ?? account.security.twoFactor)
-                ? "You enter a code from your phone when you sign in."
-                : "Scan a square code with an app on your phone, then save your backup codes."}
-            </p>
+            {!(account.security.totp ?? account.security.twoFactor) && (
+              <p>A code from your phone protects you if someone learns your account number.</p>
+            )}
           </div>
           <Button
-            primary={!(account.security.totp ?? account.security.twoFactor)}
             onClick={() =>
               open((account.security.totp ?? account.security.twoFactor) ? "disable" : "enable")
             }
           >
-            {(account.security.totp ?? account.security.twoFactor)
-              ? "Turn off the app"
-              : "Set up the app"}
+            {(account.security.totp ?? account.security.twoFactor) ? "Turn off…" : "Set up…"}
           </Button>
         </div>
         {account.security.twoFactor && (
-          <div className="da-setting-row" id="setting-recovery-codes" tabIndex={-1}>
+          <div className="wm-line" id="setting-recovery-codes" tabIndex={-1}>
             <div>
               <h3>Backup codes</h3>
               <p>
-                {account.security.recoveryCount === 1
-                  ? "1 code"
-                  : account.security.recoveryCount + " codes"}{" "}
-                left. Each one works once instead of a code from your app. You still need your
-                account number.
+                {account.security.recoveryCount} left. Each works once instead of a code from your
+                app.
               </p>
             </div>
-            <Button onClick={() => open("replace")}>Make new codes</Button>
+            <Button onClick={() => open("replace")}>Make new codes…</Button>
           </div>
         )}
       </AccountSection>
-      <AccountSection
-        title="Check your saved copy"
-        id="setting-check-number"
-        description="Find out now if what you wrote down is right, not on the day you need it."
-      >
-        <NumberCheck hasCodes={account.security.recoveryCount > 0} real />
-      </AccountSection>
       <Passkeys />
-      <AccountSection
-        title="Account number"
-        id="setting-account-key"
-        description="This number is the key to your account. We cannot show it or get it back."
-      >
-        <div className="da-setting-row">
+      <AccountSection title="Account number" id="setting-account-key">
+        <div className="wm-line">
           <div>
             <h3>Replace your account number</h3>
             <p>
-              This signs out every browser and removes every app password. It happens only after you
-              save the new number.
+              Signs out every browser and removes every app password.
+              {account.security.keyChangedAt &&
+                ` Last changed on ${dateLabel(account.security.keyChangedAt)}.`}
             </p>
-            {account.security.keyChangedAt && (
-              <p className="da-small">Changed {dateLabel(account.security.keyChangedAt)}</p>
-            )}
           </div>
-          <Button onClick={() => open("rotate")}>Replace number</Button>
+          <Button onClick={() => open("rotate")}>Replace…</Button>
         </div>
+        <NumberCheck hasCodes={account.security.recoveryCount > 0} real />
       </AccountSection>
-      <AccountSection
-        title="Where you are signed in"
-        id="setting-sessions"
-        description="Browsers and apps that can open your account right now."
-      >
+      <AccountSection title="Where you are signed in" id="setting-sessions">
         {account.sessions.map((s) => (
-          <div className="da-setting-row" key={s.id}>
+          <div className="wm-line" key={s.id}>
             <div>
               <h3 data-sensitive>{sessionName(s)}</h3>
-              <p>Last used {dateLabel(s.lastActive)}</p>
+              <p>Last used on {dateLabel(s.lastActive)}</p>
             </div>
             {!s.current && (
               <Button onClick={() => open("session", { id: s.id, label: sessionName(s) })}>
-                Sign out
+                Sign out…
               </Button>
             )}
           </div>
         ))}
       </AccountSection>
       <ConnectedApps />
-      <AccountSection
-        title="Telegram"
-        id="setting-telegram"
-        description="Read and send mail and manage aliases in @vaelmail_bot."
-      >
-        <div className="da-setting-row">
+      <AccountSection title="Telegram" id="setting-telegram">
+        <div className="wm-line">
           <div>
-            <h3>Sign in to the bot</h3>
-            <p>You get a link that works once. Your account number never goes to Telegram.</p>
+            <h3>Read and send mail in @vaelmail_bot</h3>
           </div>
-          <Button onClick={() => open("telegram")}>Connect Telegram</Button>
+          <Button onClick={() => open("telegram")}>Connect…</Button>
         </div>
       </AccountSection>
       <SecurityEvents />
-      <MailboxEncryption />
-      <AccountSection
-        title="Other mail apps"
-        id="setting-mail-apps"
-        description="Each app gets its own password. Your account number is never used there."
-      >
-        <div className="da-setting-row">
+      <AccountSection title="Other mail apps" id="setting-mail-apps">
+        <div className="wm-line">
           <div>
-            <h3>Use VaelMail in another mail app</h3>
-            <p>Free can read mail in an app. Sending needs Plus.</p>
+            <h3>Read your mail in another app</h3>
+            <p>Each app gets its own password. Sending from it needs Plus.</p>
           </div>
-          <Button onClick={() => open("credential")}>Add a mail app</Button>
+          <Button onClick={() => open("credential")}>Add an app…</Button>
         </div>
         {mailboxEncrypted && (
-          <p className="da-small" role="note">
+          <p className="wm-help" role="note">
             Your mailbox is encrypted. Other mail apps cannot read your encrypted mail.
           </p>
         )}
         {credentialsLoading && (
-          <p className="da-muted" role="status">
+          <p className="wm-muted" role="status">
             Loading your app passwords...
           </p>
         )}
@@ -411,15 +335,10 @@ export function ProductionSecurity() {
             </Button>
           </>
         )}
-        {!credentialsLoading && !credentialsError && !credentials.some((c) => !c.revoked_at) && (
-          <p className="da-empty-message">
-            No mail apps yet. Add one to read your mail on your phone or computer.
-          </p>
-        )}
         {credentials
           .filter((c) => !c.revoked_at)
           .map((c) => (
-            <div className="da-setting-row" key={c.id}>
+            <div className="wm-line" key={c.id}>
               <div>
                 <h3 data-sensitive>{c.label}</h3>
                 <p>
@@ -429,10 +348,10 @@ export function ProductionSecurity() {
                     : "Not used yet."}
                 </p>
               </div>
-              <Button onClick={() => open("revoke", { id: c.id, label: c.label })}>Remove</Button>
+              <Button onClick={() => open("revoke", { id: c.id, label: c.label })}>Remove…</Button>
             </div>
           ))}
-        <details className="da-connection-help">
+        <details className="wm-more">
           <summary>Server settings</summary>
           <ConnectionDetails />
         </details>
@@ -465,22 +384,19 @@ export function ProductionSecurity() {
           </div>
         ) : (
           <form
-            className="wm-form da-security-form"
+            className="wm-form"
             onSubmit={(e) => {
               e.preventDefault();
               e.currentTarget
                 .querySelector<HTMLButtonElement>(
-                  ".da-dialog-actions button.primary, .da-dialog-actions button.danger",
+                  ".wm-modal-actions button.primary, .wm-modal-actions button.danger",
                 )
                 ?.click();
             }}
           >
             {flow === "enable" && (
               <>
-                <div className="da-step-label">
-                  {setup ? "Step 2 of 3" : "Step 1 of 3"}
-                  <span>{setup ? "Connect your app" : "Confirm it is you"}</span>
-                </div>
+                <div className="wm-step">{setup ? "Step 2 of 3" : "Step 1 of 3"}</div>
                 {!setup && (
                   <p>
                     You need an authenticator app on your phone. At the end you save backup codes,
@@ -489,7 +405,7 @@ export function ProductionSecurity() {
                 )}
                 {setup && (
                   <>
-                    <div className="da-qr-panel">
+                    <div className="wm-qr">
                       <Image
                         unoptimized
                         src={setup.qr}
@@ -498,7 +414,7 @@ export function ProductionSecurity() {
                         height={200}
                       />
                     </div>
-                    <details className="da-manual-setup">
+                    <details className="wm-more">
                       <summary>Cannot scan? Type a setup key</summary>
                       <SecretValue label="Setup key" value={setup.secret} />
                     </details>
@@ -538,9 +454,7 @@ export function ProductionSecurity() {
             )}
             {flow === "rotate" && rotation && (
               <>
-                <div className="da-step-label">
-                  Step 2 of 2<span>Save the new number</span>
-                </div>
+                <div className="wm-step">Step 2 of 2</div>
                 <p>
                   Your old number keeps working until you confirm. We cannot get the new one back.
                 </p>
@@ -548,10 +462,9 @@ export function ProductionSecurity() {
                 <Button
                   onClick={() => downloadText("vael-account-number.txt", rotation.accountKey)}
                 >
-                  <DownloadSimpleIcon size={16} aria-hidden />
                   Download number
                 </Button>
-                <label className="da-checkbox">
+                <label className="wm-check-label">
                   <input
                     type="checkbox"
                     checked={saved}
@@ -572,7 +485,7 @@ export function ProductionSecurity() {
                     onChange={(e) => setProof(digits(e.target.value))}
                     disabled={busy}
                   />
-                  <span className="da-field-help">{digitCount(proof)}</span>
+                  <span className="wm-help">{digitCount(proof)}</span>
                 </label>
                 {!!account.security.passkeyCount && (
                   <Button onClick={() => setFactor(factor === "@passkey" ? "" : "@passkey")}>
@@ -639,31 +552,29 @@ export function ProductionSecurity() {
               )}
             {flow === "codes" && (
               <>
-                <div className="da-step-label">
-                  {fromSetup ? "Step 3 of 3" : "Backup codes"}
-                  <span>Shown once</span>
+                <div className="wm-step">
+                  {fromSetup ? "Step 3 of 3. " : ""}You see these only once.
                 </div>
                 <p>
                   Each code works once instead of a code from your app. Keep your account number
                   too.
                 </p>
-                <ul className="da-recovery-codes">
+                <ul className="wm-codes">
                   {codes.map((c) => (
                     <li key={c}>
                       <code translate="no">{c}</code>
                     </li>
                   ))}
                 </ul>
-                <div className="da-inline-actions">
+                <div className="wm-row">
                   <Button
                     onClick={() => downloadText("vael-recovery-codes.txt", recoveryFile(codes))}
                   >
-                    <DownloadSimpleIcon size={16} aria-hidden />
                     Download codes
                   </Button>
                   <CopyButton value={codes.join("\n")} label="Copy codes" />
                 </div>
-                <label className="da-checkbox">
+                <label className="wm-check-label">
                   <input
                     type="checkbox"
                     checked={saved}
@@ -687,10 +598,9 @@ export function ProductionSecurity() {
                     )
                   }
                 >
-                  <DownloadSimpleIcon size={16} aria-hidden />
                   Download
                 </Button>
-                <label className="da-checkbox">
+                <label className="wm-check-label">
                   <input
                     type="checkbox"
                     checked={saved}
@@ -940,7 +850,7 @@ export function ProductionSecurity() {
 }
 function ConnectionDetails() {
   return (
-    <dl className="da-connection-details">
+    <dl className="wm-facts">
       <div>
         <dt>Server</dt>
         <dd>mail.vael.email</dd>

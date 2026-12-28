@@ -1,0 +1,40 @@
+@media print {
+  html,
+  body,
+  #root {
+    height: auto;
+  }
+
+  body {
+    overflow: visible;
+    background: #fff;
+    color: #000;
+  }
+
+  .vx-app,
+  .vx-body,
+  .vx-content,
+  .vx-view,
+  .wm-mail,
+  .wm-panes,
+  .wm-reader,
+  .wm-reader-scroll {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  .vx-titlebar,
+  .vx-toolbar,
+  .vx-folders,
+  .vx-splitter,
+  .vx-status,
+  .vx-drafts,
+  .wm-mail-list,
+  .wm-reply-box,
+  [data-sonner-toaster] {
+    display: none !important;
+  }
+}

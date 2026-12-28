@@ -2,6 +2,7 @@ import { copyText } from "@/lib/copy-text";
 import { VaelSelect } from "@/ui/select";
 import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
+import { XIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import type {
   Alias,
@@ -246,13 +247,7 @@ export function ResourceForm({
     }
   });
   return (
-    <form
-      className={
-        "wm-form" + (collection === "aliases" || collection === "contacts" ? " app-alias-form" : "")
-      }
-      onSubmit={submit}
-      noValidate={collection === "aliases"}
-    >
+    <form className="wm-form" onSubmit={submit} noValidate={collection === "aliases"}>
       {!["aliases"].includes(collection) && (
         <label>
           {collection === "domains" ? "Domain name" : "Name"}
@@ -281,7 +276,7 @@ export function ResourceForm({
           </label>
           <p
             id="wm-emails-help"
-            className={invalid?.field === "emails" ? "wm-field-error" : "app-field-hint"}
+            className={invalid?.field === "emails" ? "wm-field-error" : "wm-help"}
             role={invalid?.field === "emails" ? "alert" : undefined}
           >
             {invalid?.field === "emails" ? invalid.text : "Put a comma between two addresses."}
@@ -299,7 +294,7 @@ export function ResourceForm({
       {collection === "aliases" && (
         <>
           {value ? (
-            <div className="app-alias-current">
+            <div className="wm-row">
               <code translate="no">{record?.address}</code>
               <Button
                 onClick={() =>
@@ -315,7 +310,7 @@ export function ResourceForm({
             </div>
           ) : (
             <>
-              <div className="app-alias-kind" role="group" aria-label="Who picks the name">
+              <div className="wm-choices" role="group" aria-label="Who picks the name">
                 {(
                   [
                     [true, "Make one for me"],
@@ -324,7 +319,6 @@ export function ResourceForm({
                 ).map(([kind, label]) => (
                   <button
                     type="button"
-                    className="wm-button"
                     key={label}
                     aria-pressed={!!generated === kind}
                     onClick={() => {
@@ -351,9 +345,9 @@ export function ResourceForm({
                   </VaelSelect>
                 </label>
               ) : (
-                <div className="wm-alias-field">
+                <div className="wm-form">
                   <label htmlFor="wm-alias-name">Name before the @</label>
-                  <div className="wm-alias-address">
+                  <div className="wm-inline-field">
                     <input
                       id="wm-alias-name"
                       {...register("address", {
@@ -387,7 +381,7 @@ export function ResourceForm({
                   </div>
                   <p
                     id="wm-alias-help"
-                    className={invalid?.field === "address" ? "wm-field-error" : "app-field-hint"}
+                    className={invalid?.field === "address" ? "wm-field-error" : "wm-help"}
                     role={invalid?.field === "address" ? "alert" : undefined}
                   >
                     {invalid?.field === "address"
@@ -395,19 +389,19 @@ export function ResourceForm({
                       : "3 to 32 letters, numbers, dots or dashes."}
                   </p>
                   {selectValues.address && !selectValues.address.includes("@") && (
-                    <p className="app-field-hint">
+                    <p className="wm-help">
                       Your address: {selectValues.address}@{selectValues.domain}
                     </p>
                   )}
                 </div>
               )}
-              <p className="app-field-hint">
+              <p className="wm-help">
                 {aliasCanSend("x@" + selectValues.domain)
                   ? "You can send from this one on Plus."
                   : "This one only receives."}
               </p>
               {data.mode === "production" && (
-                <p className="app-field-hint">
+                <p className="wm-help">
                   You can make up to{" "}
                   {data.mailbox?.plan === "plus" ? (generated ? 100 : 20) : generated ? 20 : 5}{" "}
                   {generated ? "of these" : "with your own name"} a day.
@@ -455,7 +449,7 @@ export function ResourceForm({
             />
           </label>
           {
-            <p className="wm-form-hint">
+            <p className="wm-help">
               You pick the address under From when you write. This name and signature are used with
               every address. {aliasSendingSentence}
             </p>
@@ -468,7 +462,7 @@ export function ResourceForm({
       )}
       {collection === "labels" && (
         <label>
-          Color
+          Colour
           <VaelSelect
             value={selectValues.color}
             onValueChange={(value) =>
@@ -496,17 +490,17 @@ export function ResourceForm({
       )}
       {collection === "rules" && (
         <>
-          <div className="wm-sieve-tabs">
+          <div className="wm-choices" role="group" aria-label="How to make the rule">
             <button
               type="button"
-              className={`wm-sieve-tab ${ruleTab === "visual" ? "is-active" : ""}`}
+              aria-pressed={ruleTab === "visual"}
               onClick={() => setRuleTab("visual")}
             >
               Build
             </button>
             <button
               type="button"
-              className={`wm-sieve-tab ${ruleTab === "sieve" ? "is-active" : ""}`}
+              aria-pressed={ruleTab === "sieve"}
               onClick={() => setRuleTab("sieve")}
             >
               Script
@@ -514,21 +508,11 @@ export function ResourceForm({
           </div>
 
           {ruleTab === "sieve" ? (
-            <div className="wm-sieve-panel">
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  marginBottom: "6px",
-                }}
-              >
-                <span className="wm-muted" style={{ fontSize: "13px" }}>
-                  The script for this rule
-                </span>
-                <button
-                  type="button"
-                  className="wm-sieve-starter-btn"
+            <div className="wm-form">
+              <p className="wm-help">The mail server runs this script when new mail arrives.</p>
+              <pre className="wm-script">{sieveCode}</pre>
+              <div>
+                <Button
                   onClick={() => {
                     void copyText(sieveCode).then(
                       () => {
@@ -541,22 +525,16 @@ export function ResourceForm({
                   }}
                 >
                   {copiedSieve ? "Copied" : "Copy script"}
-                </button>
+                </Button>
               </div>
-              <pre className="wm-sieve-code-panel">{sieveCode}</pre>
-              <p className="wm-muted" style={{ fontSize: "13px", marginTop: "6px" }}>
-                The mail server runs this script when new mail arrives.
-              </p>
             </div>
           ) : (
             <>
-              <div className="wm-sieve-starters">
-                <span className="wm-muted" style={{ fontSize: "13px", alignSelf: "center" }}>
-                  Start from:
-                </span>
+              <div className="wm-row">
+                <span className="wm-muted">Start from:</span>
                 <button
                   type="button"
-                  className="wm-sieve-starter-btn"
+                  className="wm-link"
                   onClick={() => {
                     setConditions([ruleRow({ field: "to", value: "+alias" })]);
                     if (data.resources.folders.length > 0) {
@@ -570,7 +548,7 @@ export function ResourceForm({
                 </button>
                 <button
                   type="button"
-                  className="wm-sieve-starter-btn"
+                  className="wm-link"
                   onClick={() => {
                     setConditions([ruleRow({ field: "subject", value: "newsletter" })]);
                     setActions([
@@ -583,7 +561,7 @@ export function ResourceForm({
                 </button>
                 <button
                   type="button"
-                  className="wm-sieve-starter-btn"
+                  className="wm-link"
                   onClick={() => {
                     setConditions([ruleRow({ field: "attachment", value: "yes" })]);
                     setActions([ruleRow({ type: "star", value: "" })]);
@@ -652,7 +630,7 @@ export function ResourceForm({
                       disabled={conditions.length === 1}
                       onClick={() => setConditions((s) => s.filter((_, j) => j !== i))}
                     >
-                      <span>×</span>
+                      <XIcon size={16} />
                     </IconButton>
                   </div>
                 ))}
@@ -713,23 +691,18 @@ export function ResourceForm({
                       </VaelSelect>
                     )}
                     {["move", "archive", "spam"].includes(a.type) && (
-                      <span
-                        className="wm-sieve-terminal-pill"
-                        title="Later rules do not run on this mail"
-                      >
-                        Last step
-                      </span>
+                      <span className="wm-muted">Ends the list</span>
                     )}
                     <IconButton
                       label="Remove action"
                       disabled={actions.length === 1}
                       onClick={() => setActions((s) => s.filter((_, j) => j !== i))}
                     >
-                      <span>×</span>
+                      <XIcon size={16} />
                     </IconButton>
                   </div>
                 ))}
-                <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                <div className="wm-row">
                   <Button
                     disabled={actions.length >= 10}
                     onClick={() => {
@@ -746,14 +719,14 @@ export function ResourceForm({
               </div>
 
               {testResult && (
-                <div className="wm-sieve-test-result">
+                <div role="status">
                   <strong>
                     {testResult.count === 0
                       ? "No messages match."
                       : `${testResult.count} ${testResult.count === 1 ? "message matches" : "messages match"}:`}
                   </strong>
                   {testResult.subjects.length > 0 && (
-                    <ul style={{ margin: "6px 0 0", paddingLeft: "18px", fontSize: "13px" }}>
+                    <ul className="wm-bullets">
                       {testResult.subjects.map((subj, idx) => (
                         <li key={idx} className="wm-muted">
                           {subj}

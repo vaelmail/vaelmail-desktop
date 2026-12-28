@@ -1,3 +1,4 @@
+import { Set } from "@/ui/setting-row";
 import { GraphicsSection } from "./graphics";
 import { MailHandlerSection } from "./mail-handler";
 import { NetworkSection } from "./network";
@@ -9,16 +10,20 @@ import { UpdatesSection } from "./updates";
 export function ComputerSettings() {
   return (
     <>
-      <h2 className="vx-settings-group">Window and start</h2>
-      <StartupSection />
-      <MailHandlerSection />
-      <GraphicsSection />
-      <h2 className="vx-settings-group">Reading without internet</h2>
-      <OfflineCacheSection />
-      <h2 className="vx-settings-group">Connection</h2>
-      <NetworkSection />
-      <h2 className="vx-settings-group">Updates</h2>
-      <UpdatesSection />
+      <Set title="Window and start">
+        <StartupSection />
+        <MailHandlerSection />
+        <GraphicsSection />
+      </Set>
+      <Set title="Reading without internet">
+        <OfflineCacheSection />
+      </Set>
+      <Set title="Connection">
+        <NetworkSection />
+      </Set>
+      <Set title="Updates">
+        <UpdatesSection />
+      </Set>
     </>
   );
 }

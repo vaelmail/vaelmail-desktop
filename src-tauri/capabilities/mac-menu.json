@@ -1,0 +1,13 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "mac-menu",
+  "description": "The system menu bar on macOS",
+  "platforms": ["macOS"],
+  "windows": ["main"],
+  "permissions": [
+    "core:menu:allow-new",
+    "core:menu:allow-append",
+    "core:menu:allow-set-as-app-menu",
+    "core:resources:allow-close"
+  ]
+}

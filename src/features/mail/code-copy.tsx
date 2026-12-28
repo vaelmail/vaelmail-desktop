@@ -1,9 +1,7 @@
 import { useEffect, useState } from "react";
-import { CheckIcon, CopyIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { copyText } from "@/lib/copy-text";
 import type { MailInsights } from "@/lib/mail/types";
-import { IconButton } from "@/ui/controls";
 
 export function CodeCopy({
   code,
@@ -28,24 +26,23 @@ export function CodeCopy({
     }
   };
   const button = (
-    <IconButton
-      label={copied ? "Code copied" : "Copy verification code " + code.value}
+    <button
+      type="button"
+      aria-label={copied ? "Code copied" : "Copy verification code " + code.value}
+      title={copied ? "Code copied" : "Copy this code"}
       onClick={() => void copy()}
       onBlur={() => setCopied(false)}
       className="wm-copy-code"
     >
-      {compact && <span>{code.value}</span>}
-      {copied ? <CheckIcon size={15} /> : <CopyIcon size={15} />}
-    </IconButton>
+      {copied ? "Copied" : compact ? "Copy " + code.value : "Copy"}
+    </button>
   );
   return compact ? (
     button
   ) : (
     <div className="wm-code-block" data-source-message={code.messageId}>
-      <div>
-        <span>Verification code</span>
-        <strong>{code.value}</strong>
-      </div>
+      <span>Sign-in code</span>
+      <strong>{code.value}</strong>
       {button}
     </div>
   );

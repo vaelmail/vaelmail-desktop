@@ -5818,7 +5818,7 @@ dependencies = [
 
 [[package]]
 name = "vael-client"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "bytes",
  "futures-util",
@@ -5841,7 +5841,7 @@ dependencies = [
 
 [[package]]
 name = "vael-store"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "keyring",
  "rand 0.9.5",
@@ -5855,7 +5855,7 @@ dependencies = [
 
 [[package]]
 name = "vaelmail-desktop"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "base64 0.22.1",
  "bytes",
@@ -5893,7 +5893,7 @@ dependencies = [
 
 [[package]]
 name = "vaelmail-setup"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "serde",
  "serde_json",

@@ -1,78 +1,63 @@
-import { SealCheckIcon, SealQuestionIcon, SealWarningIcon } from "@phosphor-icons/react";
 import type { Authenticity } from "@/lib/mail/types";
 
-const label: Record<Authenticity["verdict"], string> = {
-  verified: "Verified sender",
-  unverified: "Unverified sender",
-  spoofed: "Possibly spoofed",
-};
-
-const sourceCopy: Record<Authenticity["source"], string> = {
+const sources: Record<Authenticity["source"], string> = {
   vael: "Checked by VaelMail when the message arrived",
   legacy: "Checked by the old reca.st server when the message arrived",
   internal: "Sent through VaelMail by a signed-in account",
   own: "Sent from this account",
-  none: "No sender checks were recorded for this message",
+  none: "No checks were recorded for this message",
 };
 
-export function AuthenticityBadge({ authenticity: a }: { authenticity?: Authenticity }) {
+const verdicts: Record<Authenticity["verdict"], string> = {
+  verified: "It really comes from this sender",
+  unverified: "The sender could not be proven",
+  spoofed: "It may not come from this sender",
+};
+
+export function SenderWarning({
+  authenticity: a,
+  from,
+}: {
+  authenticity: Authenticity | undefined;
+  from: string;
+}) {
   if (!a || a.source === "own") return null;
-  const Icon =
-    a.verdict === "verified"
-      ? SealCheckIcon
-      : a.verdict === "spoofed"
-        ? SealWarningIcon
-        : SealQuestionIcon;
-  const warned = a.warnings.length > 0;
+  if (a.verdict !== "spoofed" && !a.warnings.length) return null;
+  const spoofed = a.verdict === "spoofed";
   return (
-    <details className={"wm-auth " + a.verdict + (warned ? " warned" : "")}>
-      <summary>
-        <Icon size={14} weight={a.verdict === "spoofed" ? "fill" : "regular"} aria-hidden />
-        <span className="wm-auth-label">{label[a.verdict]}</span>
-        {warned && (
-          <span className="wm-auth-warned">
-            {" "}
-            {a.warnings.length === 1 ? "1 warning" : a.warnings.length + " warnings"}
-          </span>
-        )}
-      </summary>
-      <div className="wm-auth-details">
-        {a.reasons.length > 0 && (
-          <ul aria-label="Reasons">
-            {a.reasons.map((r) => (
-              <li key={r}>{r}</li>
-            ))}
-          </ul>
-        )}
-        {warned && (
-          <ul aria-label="Warnings" className="wm-auth-warnings">
-            {a.warnings.map((w) => (
-              <li key={w}>Warning: {w}</li>
-            ))}
-          </ul>
-        )}
-        {a.source === "vael" || a.source === "legacy" ? (
-          <dl>
-            <dt>SPF</dt>
-            <dd>
-              {a.spf || "none"}
-              {a.spfDomain ? " (" + a.spfDomain + ")" : ""}
-            </dd>
-            <dt>DKIM</dt>
-            <dd>
-              {a.dkim.length
-                ? a.dkim.map((d) => d.result + (d.domain ? " (" + d.domain + ")" : "")).join(", ")
-                : "none"}
-            </dd>
-            <dt>DMARC</dt>
-            <dd>
-              {a.dmarc || "none"}
-              {a.dmarcPolicy ? " (policy " + a.dmarcPolicy + ")" : ""}
-            </dd>
-          </dl>
-        ) : null}
-        <p className="wm-auth-source">{sourceCopy[a.source]}</p>
+    <div
+      className="wm-notice wm-sender-warning"
+      data-tone={spoofed ? "bad" : undefined}
+      role="alert"
+    >
+      <div>
+        <strong>
+          {spoofed ? `This may not be from ${from}.` : "Be careful with this message."}
+        </strong>{" "}
+        {spoofed && "It failed the checks that prove who sent it. Do not open its links or files."}
+        {[...a.reasons, ...a.warnings].map((line) => (
+          <p key={line}>{line}</p>
+        ))}
       </div>
-    </details>
+    </div>
   );
+}
+
+export function senderChecks(a: Authenticity | undefined): [string, string][] {
+  if (!a) return [];
+  const checked = a.source === "vael" || a.source === "legacy";
+  return [
+    ["Sender check", verdicts[a.verdict]],
+    ["Checked by", sources[a.source]],
+    ...(checked
+      ? ([
+          ["SPF", (a.spf || "none") + (a.spfDomain ? ` (${a.spfDomain})` : "")],
+          [
+            "DKIM",
+            a.dkim.map((d) => d.result + (d.domain ? ` (${d.domain})` : "")).join(", ") || "none",
+          ],
+          ["DMARC", (a.dmarc || "none") + (a.dmarcPolicy ? ` (policy ${a.dmarcPolicy})` : "")],
+        ] as [string, string][])
+      : []),
+  ];
 }

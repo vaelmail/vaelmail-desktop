@@ -51,24 +51,18 @@ export function ConnectedApps() {
   }
 
   return (
-    <AccountSection
-      id="setting-connected-apps"
-      title="VaelMask in your browser"
-      description="The browser extension can make aliases and read the mail they get."
-    >
+    <AccountSection id="setting-connected-apps" title="VaelMask in your browser">
       {!grants && !error ? (
-        <p className="da-empty-note" role="status">
+        <p className="wm-muted" role="status">
           Loading…
         </p>
       ) : active.length ? (
         active.map((grant) => (
-          <div className="da-setting-row" key={grant.id}>
+          <div className="wm-line" key={grant.id}>
             <div>
-              <h3>
-                VaelMask <span className="da-status-pill enabled">On</span>
-              </h3>
+              <h3>VaelMask</h3>
               <p>
-                Connected {new Date(grant.created_at).toLocaleDateString()} · expires{" "}
+                Connected on {new Date(grant.created_at).toLocaleDateString()}, until{" "}
                 {new Date(grant.expires_at).toLocaleDateString()}
               </p>
             </div>
@@ -78,10 +72,10 @@ export function ConnectedApps() {
           </div>
         ))
       ) : (
-        !error && <p className="da-empty-note">Not connected to any browser.</p>
+        !error && <p className="wm-muted">Not connected to any browser.</p>
       )}
       {error && (
-        <p className="da-inline-error" role="alert">
+        <p className="wm-field-error" role="alert">
           {error}
         </p>
       )}

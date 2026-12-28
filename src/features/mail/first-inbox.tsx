@@ -37,15 +37,13 @@ export function FirstInbox({ address, real }: { address: string; real: boolean }
       <p className="wm-first-address" translate="no">
         {address}
       </p>
-      <div>
-        <Button primary onClick={() => void copy()}>
-          {copied ? "Copied" : "Copy address"}
-        </Button>
+      <div className="wm-row">
+        <Button onClick={() => void copy()}>{copied ? "Copied" : "Copy address"}</Button>
         <Button onClick={() => void test()} disabled={asked !== "no"}>
           {asked === "sent" ? "On its way" : asked === "busy" ? "Sending…" : "Send me a test mail"}
         </Button>
       </div>
-      <p role="status">
+      <p className="wm-muted" role="status">
         {asked === "sent"
           ? "It comes from our own server and arrives in a few seconds."
           : "Give it to a website or a friend. What they send shows up here."}

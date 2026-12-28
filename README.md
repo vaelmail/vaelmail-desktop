@@ -10,7 +10,7 @@ Your [VaelMail](https://vaelmail.com) inbox, as an app for Windows, macOS and Li
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/mail-light.webp">
-  <img src="docs/screenshots/mail-dark.webp" alt="The VaelMail inbox with a message and its attachments open">
+  <img src="docs/screenshots/mail-dark.webp" alt="The VaelMail window: folders and addresses, the inbox, and an open message">
 </picture>
 
 <br><br>
@@ -75,12 +75,12 @@ On Windows, `-Quiet` installs without the setup window and `-Uninstall` removes 
         <img src="docs/screenshots/encrypted-dark.webp" alt="A locked mailbox asking for the mailbox key">
       </picture>
       <h3>A mailbox only you can unlock</h3>
-      <p>Turn on encryption and your stored mail is locked with a key only you hold. Lock it when you walk away: every row goes blank until you type the key.</p>
+      <p>Turn on encryption and your stored mail is locked with a key only you hold. Lock it when you walk away, and nothing can be read until you type the key.</p>
     </td>
     <td width="50%" valign="top">
       <picture>
         <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/trackers-light.webp">
-        <img src="docs/screenshots/trackers-dark.webp" alt="A newsletter with one image and one tracker blocked">
+        <img src="docs/screenshots/trackers-dark.webp" alt="A newsletter with one picture not loaded and one tracker removed">
       </picture>
       <h3>Senders can't watch you read</h3>
       <p>Remote pictures stay off until you ask for them. Tracking pixels are blocked, and mail can't run code.</p>
@@ -90,36 +90,36 @@ On Windows, `-Quiet` installs without the setup window and `-Uninstall` removes 
     <td width="50%" valign="top">
       <picture>
         <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/fake-sender-light.webp">
-        <img src="docs/screenshots/fake-sender-dark.webp" alt="A fake PayPal message marked as possibly spoofed">
+        <img src="docs/screenshots/fake-sender-dark.webp" alt="A fake PayPal message with a red warning above the text">
       </picture>
       <h3>Fake senders stand out</h3>
-      <p>Every message shows whether the sender checks out. If one looks like it's pretending to be your bank, the warning sits above the text.</p>
+      <p>When a message fails the checks that prove who sent it, a red bar above the text says so. Normal mail gets no badge at all.</p>
     </td>
     <td width="50%" valign="top">
       <picture>
         <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/search-light.webp">
-        <img src="docs/screenshots/search-dark.webp" alt="Searching for mara finds a message and a person">
+        <img src="docs/screenshots/search-dark.webp" alt="Typing mar finds a message, a person and a setting">
       </picture>
-      <h3>One search for everything</h3>
-      <p><kbd>Ctrl</kbd> <kbd>K</kbd> finds mail, people, aliases, folders and settings. On a Mac it's <kbd>Cmd</kbd> <kbd>K</kbd>.</p>
+      <h3>Every command from the keyboard</h3>
+      <p><kbd>Ctrl</kbd> <kbd>K</kbd> runs any command and finds mail, people, addresses, folders and settings. On a Mac it's <kbd>Cmd</kbd> <kbd>K</kbd>.</p>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
       <picture>
         <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/write-light.webp">
-        <img src="docs/screenshots/write-dark.webp" alt="Writing a message while the inbox stays open">
+        <img src="docs/screenshots/write-dark.webp" alt="Answering a message with the conversation still in view">
       </picture>
       <h3>Write without losing your place</h3>
-      <p>Messages open in a panel next to your inbox. Send now, send later, or take a message back in the seconds after you hit send.</p>
+      <p>An answer opens under the message it belongs to. Open other mail and your draft waits at the bottom of the window. Send now, send later, or take a message back in the seconds after you hit send.</p>
     </td>
     <td width="50%" valign="top">
       <picture>
         <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/aliases-light.webp">
-        <img src="docs/screenshots/aliases-dark.webp" alt="A list of aliases with a note on who writes to each">
+        <img src="docs/screenshots/aliases-dark.webp" alt="A table of addresses with who writes to each one">
       </picture>
       <h3>A different address for every site</h3>
-      <p>Make an alias, see who writes to it, and pause it when the spam starts. Your main address stays private.</p>
+      <p>Your addresses are one table: who writes to each, how much, and whether it's on. If a stranger turns up on the one you gave a shop, pause it. Everything else still arrives.</p>
     </td>
   </tr>
 </table>
@@ -151,10 +151,10 @@ Being a real app, it also does this:
     </td>
     <td width="50%" valign="top">
       <picture>
-        <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/account-light.webp">
-        <img src="docs/screenshots/account-dark.webp" alt="Account overview">
+        <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/columns-light.webp">
+        <img src="docs/screenshots/columns-dark.webp" alt="The inbox in columns with the message below">
       </picture>
-      <br><sub>Your account</sub>
+      <br><sub>One line per message, with the message below the list</sub>
     </td>
   </tr>
   <tr>
@@ -220,21 +220,24 @@ The Windows and Mac apps and the AppImage update themselves. For a `.deb` or `.r
 
 Type your account number. If you've turned on two-step sign-in, add a code from your authenticator app or one of your backup codes.
 
-If you use a passkey, choose **Continue in browser**. The app and the browser both show a six-digit code. If they match, approve with your passkey and the app signs you in.
+If you use a passkey, choose **Continue in the browser**. The app and the browser both show a six-digit code. If they match, approve with your passkey and the app signs you in.
 
 ## Shortcuts
 
-| Keys                                         | Action                                               |
-| -------------------------------------------- | ---------------------------------------------------- |
-| <kbd>Ctrl</kbd> <kbd>K</kbd>                 | Search everything                                    |
-| <kbd>J</kbd> / <kbd>K</kbd>                  | Next and previous message                            |
-| <kbd>C</kbd>                                 | Write a message                                      |
-| <kbd>E</kbd>                                 | Archive                                              |
-| <kbd>/</kbd>                                 | Search mail                                          |
-| <kbd>G</kbd> then <kbd>I</kbd>               | Go to the inbox                                      |
-| <kbd>Ctrl</kbd> <kbd>1</kbd> to <kbd>6</kbd> | Mail, Contacts, Aliases, Services, Account, Settings |
+| Keys                                                       | Action                         |
+| ---------------------------------------------------------- | ------------------------------ |
+| <kbd>Ctrl</kbd> <kbd>K</kbd>                               | Find a command, mail or person |
+| <kbd>↓</kbd> / <kbd>↑</kbd> or <kbd>J</kbd> / <kbd>K</kbd> | Next and previous message      |
+| <kbd>Shift</kbd> with the arrows                           | Select several                 |
+| <kbd>Ctrl</kbd> <kbd>N</kbd> or <kbd>C</kbd>               | Write a message                |
+| <kbd>R</kbd>                                               | Reply                          |
+| <kbd>E</kbd>                                               | Archive                        |
+| <kbd>Delete</kbd>                                          | Move to Trash                  |
+| <kbd>Ctrl</kbd> <kbd>F</kbd> or <kbd>/</kbd>               | Search mail                    |
+| <kbd>Ctrl</kbd> <kbd>1</kbd>, <kbd>2</kbd>, <kbd>3</kbd>   | Mail, Addresses, Contacts      |
+| <kbd>F10</kbd>                                             | Go to the menu                 |
 
-The full list is in Settings, under Keyboard. You can turn the one-key shortcuts off there too.
+Press <kbd>?</kbd> for the full list. You can turn the one-key shortcuts off in Settings.
 
 ## Build it yourself
 

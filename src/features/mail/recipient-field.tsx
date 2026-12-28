@@ -89,7 +89,7 @@ export function RecipientField({
               aria-label={"Remove " + r.email}
               onClick={() => onChange(value.filter((_, j) => j !== i))}
             >
-              <XIcon size={12} />
+              <XIcon size={14} />
             </button>
           </span>
         ))}
@@ -138,7 +138,7 @@ export function RecipientField({
             }}
           />
           <Autocomplete.Portal>
-            <Autocomplete.Positioner sideOffset={6}>
+            <Autocomplete.Positioner className="wm-menu-positioner" sideOffset={4}>
               <Autocomplete.Popup className="wm-recipient-suggestions">
                 <Autocomplete.List>
                   {(item: string) => (

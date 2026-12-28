@@ -85,18 +85,11 @@ export function Passkeys() {
 
   return (
     <>
-      <AccountSection
-        title="Passkeys"
-        id="setting-passkeys"
-        description="A second lock with your fingerprint, face or a security key. You still need your account number."
-      >
-        <div className="da-setting-row">
+      <AccountSection title="Passkeys" id="setting-passkeys">
+        <div className="wm-line">
           <div>
-            <h3>Add one on the website</h3>
-            <p>
-              A passkey belongs to vaelmail.com, so you make it there. Here you can see and remove
-              yours.
-            </p>
+            <h3>Add a passkey</h3>
+            <p>Passkeys belong to vaelmail.com, so you make them there.</p>
           </div>
           <Button
             onClick={() =>
@@ -107,7 +100,7 @@ export function Passkeys() {
           </Button>
         </div>
         {keys.map((key) => (
-          <div className="da-setting-row" key={key.id}>
+          <div className="wm-line" key={key.id}>
             <div>
               <h3>{key.label}</h3>
               <p>Added {dateLabel(key.created_at)}</p>
@@ -118,17 +111,17 @@ export function Passkeys() {
                 setError("");
               }}
             >
-              Remove
+              Remove…
             </Button>
           </div>
         ))}
         {loaded && keys.length === 0 && (
-          <p className="da-empty-message" role="status">
-            No passkeys yet. A passkey lets your own device confirm it is you.
+          <p className="wm-muted" role="status">
+            No passkeys yet.
           </p>
         )}
         {!loaded && !error && (
-          <p role="status" className="da-muted">
+          <p role="status" className="wm-muted">
             Loading your passkeys...
           </p>
         )}
@@ -144,10 +137,10 @@ export function Passkeys() {
         >
           <p>
             {lastFactor
-              ? "This is your only second lock. Without it, two-step sign-in turns off and your backup codes are deleted. Your account number alone opens your account."
+              ? "This is your only second step. Without it, two-step sign-in turns off and your backup codes are deleted. Your account number alone opens your account."
               : "This passkey will stop working. Your other ways to confirm still work."}
           </p>
-          <label className="da-checkbox">
+          <label className="wm-check-label">
             <input
               type="checkbox"
               checked={acknowledged}

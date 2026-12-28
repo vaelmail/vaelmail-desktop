@@ -15,7 +15,9 @@ export function UpdatesSection() {
   const [available, setAvailable] = useState<UpdateInfo | null>(null);
   const [checking, setChecking] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
-  const portable = useAppInfo()?.packaged === "portable";
+  const info = useAppInfo();
+  const portable = info?.packaged === "portable";
+  const version = info ? `version ${info.version}` : "this version";
 
   useEffect(() => {
     void bridge.desktop.updates
@@ -57,7 +59,7 @@ export function UpdatesSection() {
     <>
       <SwitchRow
         title="Look for updates by itself"
-        description="Asks GitHub if there is a newer version. Nothing about your account is sent."
+        description="Asks GitHub. Nothing about your account is sent."
         checked={settings.updates.auto}
         disabled={!supported}
         onChange={(auto) => void update((current) => ({ ...current, updates: { auto } }))}
@@ -71,7 +73,7 @@ export function UpdatesSection() {
               ? "This build is updated by your package manager, or by downloading it again."
               : available
                 ? `Version ${available.version} is ready.`
-                : "See if there is a newer version."
+                : `You have ${version}.`
         }
       >
         {portable ? (

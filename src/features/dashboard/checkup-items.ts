@@ -19,7 +19,7 @@ export function checkupHref(href: string | undefined) {
 }
 
 const titles: Record<string, string> = {
-  second_factor: "Second lock",
+  second_factor: "Two-step sign-in",
   passkey: "Passkey",
   recovery_codes: "Backup codes",
   mailbox_encryption: "Encrypted mailbox",
@@ -47,7 +47,7 @@ export function checklist(items: CheckupItem[]): ChecklistItem[] {
       return {
         ...next,
         status: "ok",
-        detail: "You already have a second lock. A passkey is one more way.",
+        detail: "Two-step sign-in is on. A passkey is one more way.",
       };
     if (item.id === "inactivity" && item.status !== "ok")
       return { ...next, status: "ok", detail: "Your account is never deleted for being unused." };

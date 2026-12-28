@@ -7,11 +7,7 @@ import { SettingRow, SwitchRow } from "@/ui/setting-row";
 import { useMail } from "@/features/mailbox/context";
 import { useDesktopSettings } from "./use-desktop-settings";
 
-const permissionLabel: Record<NotificationPermission, string> = {
-  granted: "Your system allows alerts.",
-  denied: "Your system blocks alerts. Allow VaelMail in its settings.",
-  unknown: "Your system will ask you the first time.",
-};
+const blocked = "Your system blocks alerts. Allow VaelMail in its settings.";
 
 export function NotificationsSection() {
   const { settings, update } = useDesktopSettings();
@@ -32,14 +28,13 @@ export function NotificationsSection() {
     <>
       <SwitchRow
         title="Alerts for new mail"
-        description="Shows an alert when mail arrives while you do something else."
         checked={server && settings.notifications.enabled}
         onChange={async (enabled) => {
           if (enabled && permission !== "granted") {
             const result = await bridge.desktop.requestNotificationPermission();
             setPermission(result);
             if (result === "denied") {
-              toast.error("Your system blocks alerts. Allow VaelMail in its settings.");
+              toast.error(blocked);
               return;
             }
           }
@@ -54,7 +49,7 @@ export function NotificationsSection() {
       />
       <SwitchRow
         title="Show who wrote and the subject"
-        description="Off to start, so nothing private shows on a locked or shared screen."
+        description="Anyone who can see your screen can read it."
         checked={settings.notifications.showSender}
         onChange={(showSender) =>
           void update((current) => ({
@@ -65,7 +60,6 @@ export function NotificationsSection() {
       />
       <SwitchRow
         title="Play a sound"
-        description="Uses the mail sound of your system."
         checked={settings.notifications.sound}
         onChange={(sound) =>
           void update((current) => ({
@@ -74,17 +68,15 @@ export function NotificationsSection() {
           }))
         }
       />
-      <SettingRow title="Try it" description={permissionLabel[permission]}>
+      <SettingRow title="Test" {...(permission === "denied" ? { description: blocked } : {})}>
         <Button onClick={() => void bridge.desktop.testNotification()}>Send a test alert</Button>
       </SettingRow>
-      <SettingRow title="Take a break" description="No alerts for a while. Mail still arrives.">
+      <SettingRow title="No alerts for a while">
         <Button onClick={() => void bridge.desktop.pauseNotifications(60)}>1 hour</Button>
         <Button onClick={() => void bridge.desktop.pauseNotifications(60 * 24)}>
           Until tomorrow
         </Button>
-        <Button onClick={() => void bridge.desktop.pauseNotifications(null)}>
-          Alerts on again
-        </Button>
+        <Button onClick={() => void bridge.desktop.pauseNotifications(null)}>Turn on again</Button>
       </SettingRow>
     </>
   );

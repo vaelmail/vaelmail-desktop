@@ -7,6 +7,7 @@ import type { Message } from "@/lib/mail/types";
 import { useMail } from "@/features/mailbox/context";
 import { Button, MailLink, Modal } from "@/ui/controls";
 import { safeWebLink, suspiciousLink, stripTrackingParameters } from "@/lib/mail/plugins";
+import { useReaderView } from "@/shell/mail-controls";
 import { MessageFrame } from "./message-frame";
 import { TrackingDetails } from "./tracking";
 
@@ -21,7 +22,7 @@ export function MessageContent({
 }) {
   const { data, compose } = useMail();
   const hasHtml = message.hasHtml ?? Boolean(message.html.trim());
-  const [plain, setPlain] = useState(!hasHtml);
+  const plain = useReaderView((state) => state.plain) || !hasHtml;
   const [assets, setAssets] = useState<Record<string, string>>({});
   const [status, setStatus] = useState<"blocked" | "loading" | "loaded" | "failed">("blocked");
   const [error, setError] = useState("");
@@ -197,70 +198,52 @@ export function MessageContent({
   return (
     <>
       {message.tracking && <TrackingDetails tracking={message.tracking} />}
-      <div
-        className="wm-message-format"
-        role="group"
-        aria-label={`How to show message ${index + 1}`}
-      >
-        <button
-          type="button"
-          aria-pressed={!plain}
-          disabled={!hasHtml}
-          onClick={() => setPlain(false)}
-        >
-          Formatted
-        </button>
-        <button type="button" aria-pressed={plain} onClick={() => setPlain(true)}>
-          Plain text
-        </button>
-      </div>
       {!plain && resources.length > 0 && (
-        <div className="wm-message-privacy">
-          <div>
-            <span role="status">
-              {status === "blocked"
-                ? `${resources.length} ${resources.length === 1 ? "image" : "images"} blocked`
-                : status === "loading"
-                  ? "Loading images…"
-                  : status === "failed"
-                    ? "Some images could not be loaded"
-                    : "Images shown for this message"}
-            </span>
-            <small>
-              {status === "blocked"
-                ? resources.some((r) => r.kind === "remote")
-                  ? "Loading them can tell the sender you opened this."
-                  : "These came inside the message. Showing them tells the sender nothing."
+        <div className="wm-notice wm-message-privacy" data-tone="plain">
+          <p role="status">
+            {status === "blocked"
+              ? `${resources.length} ${resources.length === 1 ? "picture" : "pictures"} not loaded. ` +
+                (resources.some((r) => r.kind === "remote")
+                  ? "Loading can tell the sender you opened this."
+                  : "They came inside the message, so showing them tells the sender nothing.")
+              : status === "loading"
+                ? "Loading pictures…"
                 : status === "failed"
-                  ? error
-                  : "They are blocked again when you leave."}
-            </small>
-          </div>
-          <div className="wm-message-privacy-actions">
+                  ? `Some pictures could not be loaded. ${error}`
+                  : "Pictures shown for this message."}
+            {!!message.render?.blockedTrackers &&
+              ` ${message.render.blockedTrackers} tracking ${message.render.blockedTrackers === 1 ? "picture" : "pictures"} removed.`}
+          </p>
+          <span className="wm-row">
             {mailbox.settings.images === "block" ? (
-              <MailLink className="wm-button" href="/webmail/settings/privacy">
-                Image settings
+              <MailLink
+                className="wm-button"
+                href="/webmail/settings/privacy?control=setting-message-images"
+              >
+                Picture settings
               </MailLink>
             ) : status === "blocked" ? (
-              <Button onClick={() => void load()}>Show images</Button>
+              <Button onClick={() => void load()}>Show pictures</Button>
             ) : status === "failed" ? (
               <Button onClick={() => void load()}>Try again</Button>
             ) : null}
-            {status !== "blocked" && <Button onClick={block}>Block images again</Button>}
-          </div>
+            {status !== "blocked" && <Button onClick={block}>Hide pictures</Button>}
+          </span>
         </div>
       )}
-      {!!message.render?.blockedTrackers && (
-        <p className="wm-email-warning" role="status">
+      {!resources.length && !!message.render?.blockedTrackers && (
+        <p className="wm-notice" data-tone="plain" role="status">
           {message.render.blockedTrackers} tracking{" "}
-          {message.render.blockedTrackers === 1 ? "image" : "images"} blocked
+          {message.render.blockedTrackers === 1 ? "picture" : "pictures"} removed.
         </p>
       )}
-      {message.render?.warnings.map((w) => (
-        <p key={w} className="wm-email-warning" role="status">
-          {w}
-        </p>
-      ))}
+      {message.render?.warnings
+        .filter((w) => !message.authenticity?.warnings.includes(w))
+        .map((w) => (
+          <p key={w} className="wm-notice" role="status">
+            {w}
+          </p>
+        ))}
       {plain ? (
         <pre className="wm-plain-message">
           {(message.text || "This message has no plain text version.")

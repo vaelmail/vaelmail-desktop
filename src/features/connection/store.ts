@@ -18,7 +18,7 @@ export const useConnection = create<ConnectionState>((set) => ({
 
 export function connectionLabel(state: Pick<ConnectionState, "status" | "online">): string {
   if (!state.online || state.status === "offline") return "Offline";
-  if (state.status === "connected") return "Connected";
+  if (state.status === "connected") return "Up to date";
   if (state.status === "connecting") return "Connecting…";
-  return "Updates by polling";
+  return "Checking now and then";
 }

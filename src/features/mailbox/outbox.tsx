@@ -7,10 +7,11 @@ import type { Draft, Job, SendPreparation } from "@/lib/mail/types";
 import { useWorkspace } from "@/features/mail/workspace";
 import { useMail } from "./context";
 
-const marker = ":outbox:";
+export const outboxMarker = ":outbox:";
 const retryDelay = 30_000;
 
-export const outboxKey = (mailboxId: string, draftId: string) => `${mailboxId}${marker}${draftId}`;
+export const outboxKey = (mailboxId: string, draftId: string) =>
+  `${mailboxId}${outboxMarker}${draftId}`;
 
 export function queueSend(mailboxId: string, generation: number, draft: Draft) {
   return bridge.recovery.put({
@@ -81,7 +82,7 @@ export function OutboxRunner() {
     try {
       const records = await bridge.recovery.list(mailboxId);
       const queued = records.filter(
-        (record) => record.key.includes(marker) && record.generation === generation,
+        (record) => record.key.includes(outboxMarker) && record.generation === generation,
       );
       let sent = 0;
       for (const record of queued) {

@@ -150,15 +150,15 @@ function resourceRoutes(parts: string[], method: string, body: unknown): Reply {
   if (!rows) return missing();
   if (method === "GET") return respond(200, rows);
   if (method === "POST" && !id) {
-    const input = body as { local?: string; domain?: string };
+    const input = body as { address?: string; domain?: string; generated?: boolean };
     const row = {
       ...(body as object),
       id: uuid(),
       ...(collection === "aliases"
         ? {
-            address: `${input.local || "quiet-meadow-" + sequence}@${input.domain ?? "vael.pw"}`,
+            address: `${(!input.generated && input.address?.split("@")[0]) || "quiet-meadow-" + sequence}@${input.domain ?? "vael.pw"}`,
             enabled: true,
-            generated: !input.local,
+            generated: !!input.generated,
           }
         : {}),
     };

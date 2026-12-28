@@ -1,0 +1,272 @@
+.wm-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.vx-view > .wm:not(.wm-mail) {
+  height: 100%;
+}
+
+.wm-page-bar {
+  display: flex;
+  align-items: center;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 16px 8px 24px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.wm-page-bar h1 {
+  margin-right: 16px;
+}
+
+.wm .wm-page-bar input[type="search"] {
+  flex: 1 1 8rem;
+  width: auto;
+  max-width: 16rem;
+}
+
+.wm-page-space {
+  flex: 1;
+}
+
+.wm-page > .wm-notice {
+  flex: none;
+  padding-inline: 24px;
+}
+
+.wm-split {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.wm-table-scroll {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  container: table / inline-size;
+}
+
+@container table (width < 760px) {
+  .wm-table :is([data-column="messages"], [data-column="last"]) {
+    display: none;
+  }
+}
+
+.wm-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.wm-table :is(th, td) {
+  height: var(--control);
+  padding: 4px 16px 4px 8px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.wm-table :is(th, td):first-child {
+  padding-left: 24px;
+}
+
+.wm-table thead th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: var(--reader);
+  color: var(--second);
+  font-size: var(--text-12);
+  font-weight: 400;
+}
+
+.wm-table th > button {
+  display: flex;
+  white-space: nowrap;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+}
+
+.wm-table th > button:hover,
+.wm-table th[aria-sort] {
+  color: var(--text);
+}
+
+:is(.wm-address-table, .wm-contact-table) {
+  table-layout: fixed;
+}
+
+:is(.wm-address-table, .wm-contact-table) td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:is(.wm-address-table, .wm-contact-table) td > button {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  width: 100%;
+  overflow: hidden;
+  text-align: left;
+}
+
+:is(.wm-address-table, .wm-contact-table) td > button small {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--second);
+  text-overflow: ellipsis;
+}
+
+.wm-table [data-second] {
+  color: var(--second);
+}
+
+.wm-table [data-column="messages"] {
+  width: 6.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.wm-table [data-column="last"] {
+  width: 7rem;
+}
+
+.wm-table [data-column="state"] {
+  width: 6rem;
+}
+
+.wm-table [data-column="address"] {
+  width: 44%;
+}
+
+.wm-table tbody tr:hover {
+  background: var(--hover);
+}
+
+.wm-table [data-warn] {
+  color: var(--caution);
+}
+
+.wm-table tr[data-quiet] td {
+  color: var(--second);
+}
+
+.wm-table tbody tr[data-selected] {
+  background: var(--select);
+}
+
+.wm-table tbody tr[data-selected] :is(td, small, span) {
+  color: var(--on-select);
+}
+
+.wm-table td > button:focus-visible {
+  outline-offset: -1px;
+}
+
+.wm-table-end,
+.wm-suggestions {
+  padding: 16px 24px;
+}
+
+.wm-table-end {
+  color: var(--second);
+}
+
+.wm-suggestions h2 {
+  margin-bottom: 8px;
+  font-size: var(--text-14);
+}
+
+.wm-suggestions li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 44rem;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.wm-suggestions li > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.wm-detail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 12px;
+  width: 23rem;
+  overflow: auto;
+  padding: 12px 16px 24px;
+  border-left: 1px solid var(--rule);
+}
+
+.wm-detail > header {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.wm-detail > header h2 {
+  flex: 1;
+  min-width: 0;
+  padding-top: 4px;
+  overflow-wrap: anywhere;
+}
+
+.wm-detail section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+
+.wm-sender-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: start;
+  gap: 8px;
+  padding: 8px 0;
+}
+
+.wm-sender-line p {
+  overflow-wrap: anywhere;
+}
+
+.wm-plain-list > li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.wm-plain-list > li > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.wm-plain-list > li > :nth-child(2) {
+  flex: none;
+}
+
+.wm-notes {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+@media (width < 1100px) {
+  .wm-page-bar h1 {
+    margin-right: 0;
+  }
+
+  .wm-detail {
+    width: 19rem;
+  }
+}

@@ -17,6 +17,9 @@ export type ShortcutCommand =
   | "reply"
   | "replyAll"
   | "forward"
+  | "move"
+  | "label"
+  | "later"
   | "go:inbox"
   | "go:starred"
   | "go:sent"
@@ -30,7 +33,7 @@ type Shortcut = {
   keys: readonly string[];
   display: string;
   label: string;
-  command: ShortcutCommand;
+  command: ShortcutCommand | null;
 };
 
 type ShortcutGroup = { title: string; items: readonly Shortcut[] };
@@ -42,12 +45,21 @@ const s = (
   command: ShortcutCommand,
 ): Shortcut => ({ keys, display, label, command });
 
+const fixed = (display: string, label: string): Shortcut => ({
+  keys: [],
+  display,
+  label,
+  command: null,
+});
+
 export const shortcutGroups: readonly ShortcutGroup[] = [
   {
-    title: "Navigation",
+    title: "Moving around",
     items: [
       s(["j"], "J", "Next message", "next"),
       s(["k"], "K", "Previous message", "previous"),
+      s(["ArrowDown"], "Down", "Next message", "next"),
+      s(["ArrowUp"], "Up", "Previous message", "previous"),
       s(["u"], "U", "Back to list", "back"),
       s(["Escape"], "Esc", "Close message or clear selection", "back"),
       s(["/"], "/", "Search mail", "search"),
@@ -62,34 +74,45 @@ export const shortcutGroups: readonly ShortcutGroup[] = [
     ],
   },
   {
-    title: "Conversation",
+    title: "Messages",
     items: [
-      s(["c"], "C", "Compose", "compose"),
+      s(["c"], "C", "New message", "compose"),
       s(["r"], "R", "Reply", "reply"),
       s(["a"], "A", "Reply all", "replyAll"),
       s(["f"], "F", "Forward", "forward"),
       s(["e"], "E", "Archive", "archive"),
-      s(["#"], "#", "Move to trash", "trash"),
-      s(["!"], "!", "Report spam", "spam"),
-      s(["s"], "S", "Star or unstar", "star"),
+      s(["Delete"], "Del", "Delete", "trash"),
+      s(["#"], "#", "Delete", "trash"),
+      s(["v"], "V", "Move to a folder", "move"),
+      s(["l"], "L", "Add a label", "label"),
+      s(["b"], "B", "Remind me later", "later"),
+      s(["!"], "!", "Mark as spam", "spam"),
+      s(["s"], "S", "Add or remove the star", "star"),
       s(["I"], "Shift I", "Mark as read", "read"),
       s(["U"], "Shift U", "Mark as unread", "unread"),
-      s(["x"], "X", "Select or deselect message", "select"),
-      s(["*"], "*", "Select or clear loaded messages", "selectAll"),
+      s(["x"], "X", "Select the message, or not", "select"),
+      s(["*"], "*", "Select all messages, or none", "selectAll"),
     ],
   },
   {
     title: "Anywhere",
     items: [
-      s(["?"], "?", "Show keyboard shortcuts", "help"),
-      s(["k"], "Ctrl / ⌘ K", "Find an action", "palette"),
-      s(["Enter"], "Ctrl / ⌘ Enter", "Send your message", "compose"),
+      s(["?"], "?", "Show these shortcuts", "help"),
+      fixed("Ctrl N", "New message"),
+      fixed("Ctrl F", "Search mail"),
+      fixed("Ctrl K", "Find a command"),
+      fixed("Ctrl 1, 2, 3", "Mail, addresses, contacts"),
+      fixed("Ctrl ,", "Settings"),
+      fixed("Ctrl \\", "Show or hide the folders"),
+      fixed("F5", "Check for mail"),
+      fixed("F10", "Go to the menu"),
+      fixed("Ctrl Enter", "Send your message"),
     ],
   },
 ];
 
 const bindings: readonly Shortcut[] = shortcutGroups.flatMap((group) =>
-  group.items.filter((item) => !item.display.startsWith("Ctrl")),
+  group.items.filter((item) => item.command !== null),
 );
 
 export const mutatingCommands: ReadonlySet<ShortcutCommand> = new Set([
@@ -148,5 +171,5 @@ export const goDestinations: Partial<Record<ShortcutCommand, string>> = {
   "go:archive": "archive",
   "go:all": "all",
   "go:contacts": "contacts",
-  "go:settings": "settings/appearance",
+  "go:settings": "settings/general",
 };

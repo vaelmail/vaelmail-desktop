@@ -8,7 +8,7 @@ import StarterKit from "@tiptap/starter-kit";
 import { fileProblem, removedLines } from "./compose-text";
 import { Placeholder } from "@tiptap/extensions";
 import { toast } from "sonner";
-import { ClockIcon, PaperclipIcon, PaperPlaneTiltIcon, TrashIcon } from "@phosphor-icons/react";
+import { CaretDownIcon } from "@phosphor-icons/react";
 import {
   api,
   ApiError,
@@ -21,14 +21,19 @@ import { type Attachment, type Draft, type Job, type SendPreparation } from "@/l
 import { useMail } from "@/features/mailbox/context";
 import { offline, queueSend } from "@/features/mailbox/outbox";
 import { useWorkspace } from "./workspace";
-import { Button, Confirm, Dropdown, Failure, IconButton, Modal } from "@/ui/controls";
+import { Button, Confirm, Dropdown, Failure, Modal } from "@/ui/controls";
 import { openHref, useDesktop } from "@/shell/store";
 import { useWindowCloseGuard } from "@/shell/close-guard";
 import { registerDraftSaver, saveOpenDrafts } from "@/lib/workspace-navigation";
 import { ComposeTypography } from "./typography-extension";
 import { promisesAttachment } from "@/lib/mail/plugins";
 import { RecipientField } from "./recipient-field";
-import { ComposeAttachments, FormattingToolbar, type PendingUpload } from "./composer-parts";
+import {
+  ComposeAttachments,
+  FormattingToolbar,
+  saveText,
+  type PendingUpload,
+} from "./composer-parts";
 import { ComposerPgpToggle, usePgpCompose } from "./composer-pgp";
 import { attachmentBytes, encryptedDraftField } from "@/lib/encryption/api";
 import { htmlToPlainText } from "@/lib/encryption/pgp-mime";
@@ -687,6 +692,98 @@ function Composer({ initial }: { initial: Draft }) {
     <>
       {
         <>
+          <div className="wm-compose-bar">
+            <Button
+              primary
+              busy={sending}
+              disabled={uploading || !!conflict || !!local}
+              onClick={() => void send()}
+            >
+              Send
+            </Button>
+            <Button disabled={sending || uploading} onClick={() => setSchedule(true)}>
+              Send later…
+            </Button>
+            <Button
+              title="Attach files, up to 10 MB each"
+              onClick={() => fileInput.current?.click()}
+            >
+              Attach…
+            </Button>
+            <input
+              type="file"
+              multiple
+              hidden
+              ref={fileInput}
+              onChange={(e) => {
+                Array.from(e.target.files || []).forEach((f) => upload(f));
+                e.target.value = "";
+              }}
+            />
+            <Dropdown
+              label="More message options"
+              className="wm-button"
+              items={[
+                {
+                  label: value.plain ? "Use formatted text" : "Use plain text",
+                  action: () => {
+                    if (!value.plain && editor) {
+                      const text = editor.getText({ blockSeparator: "\n" });
+                      const html = plainToHtml(text);
+                      setPlainText(text);
+                      editor.commands.setContent(html);
+                      update({ plain: true, html, editor: editor.getJSON() });
+                    } else update({ plain: false });
+                  },
+                },
+                {
+                  label: "Add my signature",
+                  action: () => {
+                    const signature = data.resources.identities.find(
+                      (i) => i.id === value.identityId,
+                    )?.signature;
+                    if (signature && value.plain) {
+                      const text = (plainText ? plainText + "\n" : "") + htmlToPlainText(signature);
+                      const html = plainToHtml(text);
+                      setPlainText(text);
+                      editor?.commands.setContent(html);
+                      update({ html, editor: editor?.getJSON() || null });
+                    } else if (signature) editor?.chain().focus().insertContent(signature).run();
+                    else toast.info("You have no signature yet. Add one in Settings.");
+                  },
+                },
+              ]}
+            >
+              More
+              <CaretDownIcon size={14} aria-hidden />
+            </Dropdown>
+            <span className="wm-save-status" aria-live="polite">
+              {saveText[status] ?? "Not saved yet"}
+            </span>
+            <Confirm
+              title={
+                value.subject.trim()
+                  ? "Discard “" + value.subject.trim().slice(0, 60) + "”?"
+                  : "Discard this draft?"
+              }
+              description="The draft and its files are removed. You can’t get them back."
+              confirm="Discard draft"
+              danger
+              trigger={(open) => <Button onClick={open}>Discard…</Button>}
+              action={async () => {
+                try {
+                  if (pending.current) await pending.current;
+                  await request("drafts/" + initial.id, "DELETE");
+                  await recovery.drafts.delete(key);
+                  closeDraft(initial.id);
+                  void refresh().catch(() => {});
+                } catch (e) {
+                  toast.error((e as Error).message);
+                  throw e;
+                }
+              }}
+            />
+          </div>
           <div
             className="wm-compose-scroll"
             onDragOver={(e) => {
@@ -747,6 +844,16 @@ function Composer({ initial }: { initial: Draft }) {
                 onChange={(e) => update({ subject: e.target.value })}
               />
             </label>
+            {!value.plain && (
+              <FormattingToolbar
+                editor={editor}
+                formatting={formatting}
+                onLink={() => {
+                  setLinkUrl(editor?.getAttributes("link").href || "");
+                  setLink(true);
+                }}
+              />
+            )}
             {value.plain ? (
               <textarea
                 className="wm-plain-editor"
@@ -761,14 +868,15 @@ function Composer({ initial }: { initial: Draft }) {
                 }}
               />
             ) : (
-              <EditorContent editor={editor} />
+              <EditorContent className="wm-editor-host" editor={editor} />
             )}
             {value.quote && (
-              <details className="wm-quote">
-                <summary>Earlier message included</summary>
-                <p className="wm-muted">The message you are answering goes below your reply.</p>
-                <Button onClick={() => update({ quote: "" })}>Remove it</Button>
-              </details>
+              <p className="wm-compose-quote">
+                The message you are answering goes below your reply.{" "}
+                <button type="button" className="wm-link" onClick={() => update({ quote: "" })}>
+                  Leave it out
+                </button>
+              </p>
             )}
             <ComposeAttachments
               attachments={(files.data || []).filter((f) => value.attachmentIds.includes(f.id))}
@@ -799,21 +907,11 @@ function Composer({ initial }: { initial: Draft }) {
             />
           </div>
           {error && (
-            <div className="wm-compose-error" role="alert">
-              {error.message}
+            <div className="wm-notice" data-tone="bad" role="alert">
+              <p>{error.message}</p>
               <Button onClick={() => void save().catch(() => {})}>Try saving again</Button>
             </div>
           )}
-          <FormattingToolbar
-            editor={editor}
-            formatting={formatting}
-            plain={!!value.plain}
-            status={status}
-            onLink={() => {
-              setLinkUrl(editor?.getAttributes("link").href || "");
-              setLink(true);
-            }}
-          />
           <div className="wm-compose-plugins">
             {data.mailbox.settings.stripMetadata &&
               !!(value.attachmentIds.length || uploads.length) && (
@@ -843,116 +941,8 @@ function Composer({ initial }: { initial: Draft }) {
             <ComposerPgpToggle pgp={pgp} disabled={sending} />
           </div>
           {!data.capabilities.send && (
-            <p className="wm-compose-note">
-              You can save this message. Sending needs Plus (€5 a month).
-            </p>
+            <p className="wm-notice">You can save this message. Sending needs Plus (€5 a month).</p>
           )}
-          <div className="wm-compose-footer">
-            <div className="wm-row">
-              <Button
-                primary
-                busy={sending}
-                disabled={uploading || !!conflict || !!local}
-                onClick={() => void send()}
-              >
-                <PaperPlaneTiltIcon size={17} />
-                Send
-              </Button>
-              <Button
-                className="wm-compose-tool"
-                aria-label="Send later"
-                title="Send later"
-                disabled={sending || uploading}
-                onClick={() => setSchedule(true)}
-              >
-                <ClockIcon size={18} />
-                <span>Send later</span>
-              </Button>
-              <Button
-                className="wm-compose-tool"
-                aria-label="Attach files"
-                title="Attach files, up to 10 MB each"
-                onClick={() => fileInput.current?.click()}
-              >
-                <PaperclipIcon size={18} />
-                <span>Attach</span>
-              </Button>
-              <input
-                type="file"
-                multiple
-                hidden
-                ref={fileInput}
-                onChange={(e) => {
-                  Array.from(e.target.files || []).forEach((f) => upload(f));
-                  e.target.value = "";
-                }}
-              />
-              <Dropdown
-                label="More message options"
-                className="wm-compose-more"
-                items={[
-                  {
-                    label: value.plain ? "Use formatted text" : "Use plain text",
-                    action: () => {
-                      if (!value.plain && editor) {
-                        const text = editor.getText({ blockSeparator: "\n" });
-                        const html = plainToHtml(text);
-                        setPlainText(text);
-                        editor.commands.setContent(html);
-                        update({ plain: true, html, editor: editor.getJSON() });
-                      } else update({ plain: false });
-                    },
-                  },
-                  {
-                    label: "Add my signature",
-                    action: () => {
-                      const signature = data.resources.identities.find(
-                        (i) => i.id === value.identityId,
-                      )?.signature;
-                      if (signature && value.plain) {
-                        const text =
-                          (plainText ? plainText + "\n" : "") + htmlToPlainText(signature);
-                        const html = plainToHtml(text);
-                        setPlainText(text);
-                        editor?.commands.setContent(html);
-                        update({ html, editor: editor?.getJSON() || null });
-                      } else if (signature) editor?.chain().focus().insertContent(signature).run();
-                      else toast.info("You have no signature yet. Add one in Settings.");
-                    },
-                  },
-                ]}
-              >
-                <span>More</span>
-              </Dropdown>
-            </div>
-            <Confirm
-              title={
-                value.subject.trim()
-                  ? "Discard “" + value.subject.trim().slice(0, 60) + "”?"
-                  : "Discard this draft?"
-              }
-              description="The draft and its files are removed. You can’t get them back."
-              confirm="Discard draft"
-              danger
-              trigger={(open) => (
-                <IconButton label="Discard draft" onClick={open}>
-                  <TrashIcon size={18} />
-                </IconButton>
-              )}
-              action={async () => {
-                try {
-                  if (pending.current) await pending.current;
-                  await request("drafts/" + initial.id, "DELETE");
-                  await recovery.drafts.delete(key);
-                  closeDraft(initial.id);
-                  void refresh().catch(() => {});
-                } catch (e) {
-                  toast.error((e as Error).message);
-                  throw e;
-                }
-              }}
-            />
-          </div>
         </>
       }
     </>

@@ -27,11 +27,11 @@ export function mailActions({
       action: () => run(starred ? "unstar" : "star"),
     },
     view !== "archive" && { label: "Archive", action: () => run("archive") },
-    view !== "trash" && { label: "Move to trash", action: () => run("trash"), danger: true },
+    view !== "trash" && { label: "Delete", action: () => run("trash") },
     { label: "Move to folder", action: () => organize("move") },
     { label: "Add label", action: () => organize("label") },
     !bin && { label: "Remind me later", action: () => organize("snooze") },
-    view !== "inbox" && { label: "Move to inbox", action: () => run("restore") },
+    view !== "inbox" && { label: "Move to Inbox", action: () => run("restore") },
     view !== "spam" && { label: "Mark as spam", action: () => run("spam") },
     bin && { label: "Delete forever", action: () => organize("delete"), danger: true },
   ];

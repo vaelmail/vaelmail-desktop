@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowUpRightIcon, FingerprintIcon } from "@phosphor-icons/react";
 import { bridge } from "@/lib/bridge";
 import { Button } from "@/ui/controls";
 
@@ -93,21 +92,15 @@ export function PasskeyStep({ onSignedIn, onRecovery, onTotp, onRestart, describ
 
   return (
     <div className="vx-passkey" aria-live="polite">
-      <div className="vx-passkey-intro">
-        <FingerprintIcon size={32} weight="duotone" aria-hidden />
-        <p>
-          Passkeys belong to vaelmail.com, so your browser checks them. We open a link that works
-          once, you approve there, and this window signs in by itself.
-        </p>
-      </div>
+      <p>
+        Passkeys belong to vaelmail.com, so your browser checks them. Approve there, and this window
+        signs in by itself.
+      </p>
       {phase.kind === "waiting" && (
         <div className="vx-passkey-waiting">
           <span className="vx-passkey-label">Check that the browser shows</span>
           <strong className="vx-passkey-code">{formatCode(phase.code)}</strong>
-          <span className="vx-passkey-status">
-            <span className="vx-passkey-pulse" aria-hidden />
-            Waiting for you, {remaining(phase.deadline)}
-          </span>
+          <span className="vx-passkey-status">Waiting for you, {remaining(phase.deadline)}</span>
         </div>
       )}
       {phase.kind === "failed" && (
@@ -117,12 +110,10 @@ export function PasskeyStep({ onSignedIn, onRecovery, onTotp, onRestart, describ
       )}
       <div className="vx-signin-actions">
         {phase.kind === "waiting" ? (
-          <Button onClick={() => void open()}>
-            Open the browser again <ArrowUpRightIcon size={14} aria-hidden />
-          </Button>
+          <Button onClick={() => void open()}>Open the browser again</Button>
         ) : (
           <Button primary busy={phase.kind === "opening"} onClick={() => void open()}>
-            Continue in the browser <ArrowUpRightIcon size={14} aria-hidden />
+            Continue in the browser
           </Button>
         )}
         {onTotp && <Button onClick={onTotp}>Use the app</Button>}

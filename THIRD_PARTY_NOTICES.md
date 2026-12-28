@@ -15,12 +15,7 @@ Licensed under Creative Commons Attribution-ShareAlike 3.0.
 The share-alike condition applies to the font files only, which ship unmodified in
 `installer/ui/fonts`.
 
-## Manrope
+## IBM Plex Sans and IBM Plex Mono
 
-Copyright (c) 2018 The Manrope Project Authors. SIL Open Font License 1.1.
-Distributed through `@fontsource-variable/manrope`.
-
-## Geist Mono
-
-Copyright (c) 2023 Vercel, in collaboration with basement.studio. SIL Open Font License 1.1.
-Distributed through `@fontsource/geist-mono`.
+Copyright (c) 2017 IBM Corp. with Reserved Font Name "Plex". SIL Open Font License 1.1.
+Distributed through `@fontsource/ibm-plex-sans` and `@fontsource/ibm-plex-mono`.

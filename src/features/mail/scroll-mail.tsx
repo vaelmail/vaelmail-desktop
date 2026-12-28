@@ -2,10 +2,12 @@ import { useEffect, useRef, type ComponentProps } from "react";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import type { MailItem } from "@/lib/mail/types";
 import { useScrollPositions } from "./scroll-positions";
+
 export function ScrollMail({
   cacheKey,
+  activeIndex,
   ...props
-}: ComponentProps<typeof Virtuoso<MailItem>> & { cacheKey: string }) {
+}: ComponentProps<typeof Virtuoso<MailItem>> & { cacheKey: string; activeIndex: number }) {
   const ref = useRef<VirtuosoHandle>(null);
   const positions = useScrollPositions();
   useEffect(() => {
@@ -18,5 +20,11 @@ export function ScrollMail({
       });
     };
   }, [cacheKey, positions]);
+  const shown = useRef(activeIndex);
+  useEffect(() => {
+    if (shown.current === activeIndex) return;
+    shown.current = activeIndex;
+    if (activeIndex >= 0) ref.current?.scrollIntoView({ index: activeIndex, behavior: "auto" });
+  }, [activeIndex]);
   return <Virtuoso {...props} ref={ref} restoreStateFrom={positions.get(cacheKey)} />;
 }

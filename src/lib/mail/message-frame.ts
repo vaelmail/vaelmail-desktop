@@ -11,10 +11,10 @@ export function messageDocument(
 ) {
   if (!/^[a-f0-9-]{36}$/.test(token)) throw new Error("invalid frame token");
   const designed = !!render?.designed;
-  const background = designed ? "#ffffff" : light ? "#fcfdf9" : "#131a17";
-  const color = designed ? "#222222" : light ? "#1c2518" : "#dbe4d5";
-  const line = light || designed ? "#d3dac9" : "#324038";
-  const accent = light || designed ? "#3f6b22" : "#b9d778";
+  const background = designed ? "#ffffff" : light ? "#ffffff" : "#1c1d1d";
+  const color = designed ? "#222222" : light ? "#1a1b1a" : "#ececea";
+  const line = light || designed ? "#d6d6d2" : "#4e504f";
+  const accent = light || designed ? "#22593a" : "#9fd3b4";
   const escape = (value: string) =>
     value.replace(
       /[&<>"']/g,
@@ -31,10 +31,10 @@ export function messageDocument(
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${token}'; style-src 'unsafe-inline'; img-src ${render ? "data:" : "'none'"}; font-src data:; connect-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'"><style>
 ${fontCss}
 html,body{margin:0;background:${background};color:${color};color-scheme:${light || designed ? "light" : "dark"}}
-body{font:${[14, 16, 18].includes(fontSize) ? fontSize : 16}px Manrope,system-ui,sans-serif;line-height:1.7}
-::-webkit-scrollbar{width:12px;height:12px}::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}::-webkit-scrollbar-thumb{border:3px solid transparent;border-radius:99px;background:${light || designed ? "rgb(33 53 22 / 24%)" : "rgb(214 235 205 / 22%)"} padding-box}
+body{font:${[14, 16, 18].includes(fontSize) ? fontSize : 16}px 'IBM Plex Sans',system-ui,sans-serif;line-height:1.6}
+::-webkit-scrollbar{width:12px;height:12px}::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}::-webkit-scrollbar-thumb{border:3px solid transparent;border-radius:6px;background:${light || designed ? "#bdbeb9" : "#4b4d4b"} padding-box}
 
-#vael-reader-root{display:flow-root;min-width:0;margin:auto;padding:${designed ? "0" : "2px 0 8px"};overflow-x:auto;overflow-wrap:break-word}
+#vael-reader-root{display:flow-root;min-width:0;margin:0;${designed ? "" : "max-width:72ch;"}padding:${designed ? "0" : "2px 0 8px"};overflow-x:auto;overflow-wrap:break-word}
 a{color:${accent};text-decoration:underline;text-underline-offset:3px}
 ${designed ? "" : `p,ul,ol,pre,blockquote{margin:0 0 1.15em}h1,h2,h3,h4,h5,h6{font-weight:600;line-height:1.4;margin:1.3em 0 .65em}h1{font-size:1.5em}h2{font-size:1.3em}h3,h4{font-size:1.1em}blockquote{margin-inline:0;padding:4px 0 4px 16px;border-left:2px solid ${line};opacity:.85}ul,ol{padding-left:1.5em}hr{border:0;border-top:1px solid ${line};margin:1.5em 0}td,th{padding:.45em 1.2em .45em 0;text-align:left;vertical-align:top}`}
 pre{white-space:pre-wrap;overflow-wrap:anywhere}code{font:.9em ui-monospace,monospace}

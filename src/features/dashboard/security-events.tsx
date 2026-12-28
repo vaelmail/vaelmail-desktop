@@ -1,7 +1,6 @@
 import { useSession } from "@/app/session";
 import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { SirenIcon } from "@phosphor-icons/react";
 import { Button } from "@/ui/controls";
 import { ApiError } from "@/lib/mail/client";
 import { panicLock, securityEvents, type SecurityEvent } from "@/lib/encryption/api";
@@ -57,13 +56,9 @@ export function SecurityEvents() {
   });
   if (events.error instanceof ApiError && events.error.status === 404) return null;
   return (
-    <AccountSection
-      title="Recent sign-ins and changes"
-      id="setting-security-events"
-      description="The last 90 days. A sign-in from a new device also sends you an email."
-    >
+    <AccountSection title="Recent sign-ins and changes" id="setting-security-events">
       {events.isPending && (
-        <p className="da-muted" role="status">
+        <p className="wm-muted" role="status">
           Loading...
         </p>
       )}
@@ -74,14 +69,16 @@ export function SecurityEvents() {
         </>
       )}
       {events.data && !events.data.length && (
-        <p className="da-empty-message">Nothing yet. New sign-ins and changes show up here.</p>
+        <p className="wm-muted">Nothing yet. New sign-ins and changes show up here.</p>
       )}
       {!!events.data?.length && (
-        <ul className="da-activity da-security-events">
+        <ul className="wm-plain-list">
           {events.data.slice(0, 20).map((event, i) => (
             <li key={event.id || event.kind + event.createdAt + i}>
               <span>{eventLabel(event)}</span>
-              <time dateTime={event.createdAt}>{dateTimeLabel(event.createdAt)}</time>
+              <time className="wm-muted" dateTime={event.createdAt}>
+                {dateTimeLabel(event.createdAt)}
+              </time>
             </li>
           ))}
         </ul>
@@ -97,19 +94,14 @@ export function PanicLock() {
     [error, setError] = useState("");
   const id = useId();
   return (
-    <AccountSection
-      title="Lock everything"
-      id="setting-panic-lock"
-      description="For when you think someone else is in your account."
-      danger
-    >
-      <div className="da-setting-row">
+    <AccountSection title="Lock everything" id="setting-panic-lock">
+      <div className="wm-line">
         <div>
-          <h3>Lock everything now</h3>
+          <h3>If you think someone else is in your account</h3>
           <p>
-            Signs out every browser, this one too. Removes all app passwords. Disconnects Telegram
-            and VaelMask and locks your encrypted mailbox. Your account number stays the same. If
-            someone else may know it, replace it right after you sign in.
+            Signs out every browser, this one too, removes all app passwords, disconnects Telegram
+            and VaelMask and locks your encrypted mailbox. If someone may know your account number,
+            replace it right after.
           </p>
         </div>
         {!confirming && (
@@ -123,19 +115,18 @@ export function PanicLock() {
               setError("");
             }}
           >
-            <SirenIcon size={16} aria-hidden />
-            Lock everything
+            Lock everything…
           </Button>
         )}
       </div>
       {confirming && (
         <div
-          className="da-panic-confirm"
+          className="wm-form"
           id={id + "-confirm"}
           role="group"
           aria-label="Confirm locking everything"
         >
-          <label className="da-checkbox">
+          <label className="wm-check-label">
             <input
               type="checkbox"
               checked={understood}
@@ -146,7 +137,7 @@ export function PanicLock() {
             I understand that I will be signed out and my mail apps will stop working
           </label>
           <InlineError message={error} />
-          <div className="da-inline-actions">
+          <div className="wm-row">
             <Button disabled={busy} onClick={() => setConfirming(false)}>
               Cancel
             </Button>

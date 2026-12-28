@@ -27,9 +27,7 @@ export function KeepAddresses({ until }: { until: string | null }) {
     .filter((group) => group.aliases.length > group.limit);
   if (!over.length)
     return until ? (
-      <p className="da-keep-none">
-        All your extra addresses fit into Free, so you lose none of them.
-      </p>
+      <p className="wm-muted">All your extra addresses fit into Free, so you lose none of them.</p>
     ) : null;
   async function toggle(alias: Alias) {
     setBusy(alias.id);
@@ -43,8 +41,10 @@ export function KeepAddresses({ until }: { until: string | null }) {
     }
   }
   return (
-    <section className="da-keep" aria-labelledby="keep-addresses">
-      <h3 id="keep-addresses">Choose which addresses stay</h3>
+    <section className="wm-set wm-keep" aria-labelledby="keep-addresses">
+      <header>
+        <h2 id="keep-addresses">Choose which addresses stay</h2>
+      </header>
       <p>
         {until
           ? `Free has room for fewer. Tick the ones to keep before ${until}.`
@@ -87,7 +87,11 @@ export function KeepAddresses({ until }: { until: string | null }) {
           </fieldset>
         );
       })}
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p className="wm-field-error" role="alert">
+          {error}
+        </p>
+      )}
       {busy && (
         <span className="sr-only" role="status">
           Saving

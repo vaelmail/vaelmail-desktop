@@ -13,8 +13,10 @@ export function sizeText(bytes: number) {
     .replace(".0 ", " ");
 }
 
+const folderNames: Record<string, string> = { all: "All mail", snoozed: "Later" };
+
 export function folderName(view: string) {
-  return view === "all" ? "All mail" : view ? view[0]!.toUpperCase() + view.slice(1) : "";
+  return folderNames[view] ?? (view ? view[0]!.toUpperCase() + view.slice(1) : "");
 }
 
 export function loadError(error: Error) {

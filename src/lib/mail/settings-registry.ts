@@ -1,257 +1,118 @@
+import type { SettingsPage } from "@/lib/desktop/registry";
+
 type SettingControl = {
-  destination?: string;
-  section: string;
+  href: string;
   title: string;
-  description: string;
   synonyms: string;
   anchor: string;
 };
+
 export const settingId = (title: string) =>
   "setting-" +
   title
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/-$/, "");
-const entries: [string, string, string, string, string?][] = [
-  [
-    "appearance",
-    "Colors",
-    "Dark, light or same as your device",
-    "color theme night day system dark mode light mode",
-    "color theme",
+
+const entries: Record<SettingsPage, [title: string, synonyms: string, anchor?: string][]> = {
+  general: [
+    ["Colours", "colors theme night day system dark light mode appearance", "color theme"],
+    ["Text size", "font bigger small large zoom", "text size everywhere"],
+    ["Text size inside messages", "font bigger small large readability", "message text size"],
+    ["Message list", "inbox density compact columns lines rows spacing", "inbox density"],
+    ["Show the first words of a message", "preview snippet", "message previews"],
+    ["Where a message opens", "reading pane split full right below layout", "reading pane"],
+    ["Alerts for new mail", "desktop notifications push sound", "desktop notifications"],
+    ["Tell me inside VaelMail too", "notification in app alert", "mail activity in the app"],
+    ["Single-key shortcuts", "keyboard keys hotkeys commands", "keyboard shortcuts"],
   ],
-  [
-    "appearance",
-    "Space between messages",
-    "Roomy or tight list",
-    "inbox density compact comfortable spacing size rows",
-    "inbox density",
+  mail: [
+    ["Mark as read on open", "unread"],
+    ["Group conversations", "threads grouping replies"],
+    ["Default order", "sort newest oldest"],
+    ["After archiving or deleting", "next message list", "after moving a conversation"],
+    ["Send new mail from", "default sending identity sender from", "default sending identity"],
+    ["Write without formatting", "plain rich editor html", "start in plain text"],
+    ["Time to take a message back", "undo send delay cancel seconds", "undo send window"],
+    ["Time zone", "timezone clock schedule country city"],
+    ["Name and signature", "sender identity identities", "sending identities"],
+    ["Folders", "archive move sort"],
+    ["Labels", "tags colours"],
+    ["Saved searches", "filter"],
+    ["Rules", "automation sender block filter sort"],
   ],
-  [
-    "appearance",
-    "Where a message opens",
-    "Beside the list or on its own",
-    "reading pane split full width layout",
-    "reading pane",
+  addresses: [
+    ["Main address", "account email"],
+    ["Aliases", "extra addresses service pause random custom"],
+    ["Your own domains", "dns verification custom domain", "custom domains"],
   ],
-  [
-    "appearance",
-    "Message text size",
-    "How big the words in a message are",
-    "font bigger small large readability",
-    "message text size",
+  privacy: [
+    ["Encrypted mailbox", "encryption mailbox key lock openpgp pgp", "mailbox encryption"],
+    ["Pictures in messages", "message images remote tracking load", "message images"],
+    ["Take tracking tags out of links", "strip utm fbclid gclid url", "strip tracking links"],
+    ["Keep tracking pictures blocked", "pixels beacon invisible", "block tracking pixels"],
+    [
+      "Warn when a link goes somewhere else",
+      "phishing suspicious domain warning",
+      "warn about suspicious links",
+    ],
+    ["Remove hidden details from files", "metadata exif gps author pdf", "strip metadata"],
+    ["Remind me about a file I forgot", "missing attachment attach", "missing attachment reminder"],
+    [
+      "Let me see if a message was opened",
+      "seen read receipt tracking pixel",
+      "add tracking pixel",
+    ],
+    ["Keep a copy of what I am writing", "draft recovery crash offline", "local draft recovery"],
+    ["Messages cannot run code", "html script security isolation", "message isolation"],
   ],
-  ["reading", "Mark as read on open", "Mark opened messages as read", "unread"],
-  ["reading", "Group conversations", "Keep replies together", "threads grouping"],
-  ["reading", "Default order", "Newest or oldest first", "sort"],
-  ["reading", "After moving a conversation", "What you see next", "next archive trash"],
-  [
-    "compose",
-    "Send new mail from",
-    "The address a new message starts with",
-    "default sending identity sender from",
-    "default sending identity",
+  "sign-in": [
+    [
+      "Two-step sign-in",
+      "two-factor 2fa totp authenticator second lock",
+      "two-factor authentication",
+    ],
+    ["Backup codes", "recovery codes lost phone", "recovery codes"],
+    ["Passkeys", "fingerprint face security key"],
+    ["Account number", "password key login credential replace", "account key"],
+    ["Where you are signed in", "sign out logout session devices browsers", "sessions"],
+    ["Other mail apps", "app password imap smtp thunderbird", "mail apps"],
+    ["Telegram", "bot"],
+    ["Recent sign-ins and changes", "security events activity log", "security events"],
+    ["Lock everything", "panic hacked stolen", "panic lock"],
   ],
-  [
-    "compose",
-    "Write without formatting",
-    "Start messages in plain text",
-    "plain rich editor html toolbar",
-    "start in plain text",
+  storage: [
+    ["Storage", "quota capacity free usage full", "storage plan"],
+    ["Plus", "buy extend payment renewal upgrade billing price", "buy or extend plus"],
   ],
-  [
-    "compose",
-    "Time to take a message back",
-    "Wait before a message leaves",
-    "undo send delay cancel seconds",
-    "undo send window",
+  computer: [
+    ["Keep running in the tray", "close window background"],
+    ["Start with this computer", "autostart boot login"],
+    ["Use VaelMail for email links", "mailto default app"],
+    ["Graphics", "crash gpu drawing window slow"],
+    ["Keep recent mail on this computer", "offline cache internet"],
+    ["Connection", "proxy tor network socks", "how vaelmail connects"],
+    ["Updates", "version newer", "version"],
   ],
-  [
-    "compose",
-    "Time zone",
-    "Dates and mail you send later",
-    "timezone clock schedule country city",
-    "time zone",
+  data: [
+    ["Download your things", "export mbox backup save"],
+    ["Close my account if I stop using it", "inactivity unused", "inactivity"],
+    ["Delete your account", "remove close"],
   ],
-  [
-    "compose",
-    "Your name and signature",
-    "Names and signatures for your addresses",
-    "signature sender identity identities",
-    "sending identities",
-  ],
-  [
-    "notifications",
-    "Alerts inside VaelMail",
-    "When waiting or snoozed mail arrives",
-    "notification in app alert mute",
-    "mail activity in the app",
-  ],
-  [
-    "notifications",
-    "Alerts on this device",
-    "Alerts from this app",
-    "desktop notifications push",
-    "desktop notifications",
-  ],
-  [
-    "privacy",
-    "Sender logos",
-    "The little logo of a sender",
-    "website icons favicon company brand",
-    "website icons",
-  ],
-  [
-    "privacy",
-    "Pictures in messages",
-    "Never load, or ask first",
-    "message images remote pictures tracking",
-    "message images",
-  ],
-  [
-    "privacy",
-    "Messages cannot run code",
-    "Always on",
-    "html script security isolation",
-    "message isolation",
-  ],
-  [
-    "privacy",
-    "No tracking before you allow it",
-    "Always on",
-    "pixels privacy tracking protection",
-    "tracking protection",
-  ],
-  [
-    "privacy",
-    "Unsaved drafts on this device",
-    "Copies of drafts kept on this computer",
-    "local draft recovery offline",
-    "local draft recovery",
-  ],
-  ["organization", "Folders", "Put mail into folders", "archive move"],
-  ["organization", "Labels", "Make labels", "tags colors"],
-  ["organization", "Saved searches", "Save a search", "filter"],
-  ["rules", "Rules", "Sort new mail by itself", "automation sender block filter"],
-  ["addresses", "Main address", "The address you receive on", "account email"],
-  ["addresses", "Aliases", "Extra addresses", "service pause random custom send as"],
-  ["addresses", "Custom domains", "Use your own domain", "dns verification"],
-  [
-    "storage",
-    "Storage and plan",
-    "How much room your mail takes",
-    "quota capacity free plus usage",
-    "storage plan",
-  ],
-  ["shortcuts", "Keyboard shortcuts", "Turn one-key shortcuts on or off", "keys hotkeys commands"],
-  [
-    "security",
-    "Two-step sign-in",
-    "A code from your phone, and backup codes",
-    "two-factor authentication 2fa totp recovery password",
-    "two-factor authentication",
-  ],
-  [
-    "security",
-    "Account number",
-    "Replace the number you sign in with",
-    "password key login credential delete sign-in",
-    "account key",
-  ],
-  [
-    "session",
-    "Sign out",
-    "Devices signed in to your account",
-    "logout session devices",
-    "sessions",
-  ],
-  [
-    "data",
-    "Delete account",
-    "Close your account for good",
-    "delete account remove close export download",
-    "delete your account",
-  ],
-  [
-    "billing",
-    "Buy or extend Plus",
-    "Pay ahead and see past payments",
-    "payment renewal upgrade expiry receipt",
-    "buy or extend plus",
-  ],
-  [
-    "plugins",
-    "Strip metadata",
-    "Remove hidden details from files you send",
-    "exif gps author pdf document metadata",
-    "strip metadata",
-  ],
-  [
-    "plugins",
-    "Strip tracking links",
-    "Remove tracking tags from links",
-    "utm fbclid gclid url",
-    "strip tracking links",
-  ],
-  [
-    "plugins",
-    "Block tracking pixels",
-    "Keep tracking pictures blocked",
-    "beacon invisible open",
-    "block tracking pixels",
-  ],
-  [
-    "plugins",
-    "Warn about suspicious links",
-    "Check links that look wrong",
-    "phishing domain warning",
-    "warn about suspicious links",
-  ],
-  [
-    "plugins",
-    "Missing attachment reminder",
-    "Warn when you forget a file",
-    "forgot file attach",
-    "missing attachment reminder",
-  ],
-  [
-    "plugins",
-    "Add tracking pixel",
-    "See if your message was opened",
-    "seen read receipt sent",
-    "add tracking pixel",
-  ],
-];
-const settingControls: SettingControl[] = entries.map(
-  ([section, title, description, synonyms, anchor = title.toLowerCase()]) => ({
-    section,
+};
+
+const controls: SettingControl[] = Object.entries(entries).flatMap(([page, rows]) =>
+  rows.map(([title, synonyms, anchor = title.toLowerCase()]) => ({
+    href: "/webmail/settings/" + page,
     title,
-    description,
     synonyms,
     anchor,
-    destination: destinationFor(section, anchor),
-  }),
+  })),
 );
 
-function destinationFor(section: string, anchor: string) {
-  if (section === "addresses")
-    return anchor === "custom domains" ? "/dashboard/addresses/domains" : "/webmail/aliases";
-  if (section === "session") return "/dashboard/security";
-  if (
-    section === "storage" ||
-    section === "security" ||
-    section === "billing" ||
-    section === "data"
-  )
-    return "/dashboard/" + section;
-  return undefined;
-}
-
-export function searchSettings(query: string) {
+export function searchSettings(query: string): SettingControl[] {
   const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
-  return settingControls.filter((control) =>
-    terms.every((term) =>
-      `${control.title} ${control.description} ${control.synonyms}`.toLowerCase().includes(term),
-    ),
+  return controls.filter((control) =>
+    terms.every((term) => `${control.title} ${control.synonyms}`.toLowerCase().includes(term)),
   );
 }

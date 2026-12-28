@@ -2,9 +2,9 @@
 
 ## Layers
 
-1. **Interface** (`src`): the shell (sidebar, title bar, search, compose panels) and the pages. State
-   lives in React Query for mail data and in small zustand stores for the shell. Styles are plain CSS
-   in `src/styles`, built on the tokens in `tokens.css`.
+1. **Interface** (`src`): the window (`src/shell`) and what it shows (`src/features`). State lives in
+   React Query for mail data and in small zustand stores for the window. Styles are plain CSS in
+   `src/styles`, built on `tokens.css`.
 2. **Bridge** (`src/lib/bridge`): typed wrappers around Tauri commands and events. One tagged error
    type separates transport failures from HTTP responses.
 3. **Rust core** (`crates/vael-client`): everything that touches the network.
@@ -12,6 +12,34 @@
    settings.
 5. **Application** (`src-tauri`): command handlers, custom protocols, tray, badge, notifications,
    deep links and the updater.
+
+## The window
+
+From top to bottom: menu bar and window controls, one toolbar, then the folder pane, the list and the
+message next to each other, and a status bar.
+
+- `src/shell/commands.ts` is the one table of commands: label, shortcut, whether it can run now and
+  what it does. The menu bar, the toolbar, the command finder (Ctrl K) and the keys all read it. To add
+  a command, add it there and name it in `menus`.
+- On macOS the same table fills the system menu (`src/shell/mac-menu.ts`) and the menu bar in the
+  window is left out.
+- The mail view tells the window what is open or selected through `src/shell/mail-controls.ts`, and
+  runs the commands it is sent.
+- Pane sizes and where a message opens are kept on this computer in `src/shell/layout.ts`.
+- Drafts stay mounted and are placed over the reading pane by `src/shell/drafts.tsx`. An answer takes
+  the lower part while its conversation is open. Opening another message sets a draft aside, and the
+  status bar brings it back.
+- `src/lib/desktop/registry.ts` maps every link to a page. Old links, also those the server sends, are
+  redirected there.
+
+### Rules for the interface
+
+- Colours, text sizes, corners and row heights come from `tokens.css`. There are five text sizes and
+  two weights.
+- Green means the current selection, unread mail or the main button. Red and amber mean trouble.
+- One filled button per view. Icons only in the toolbar, the folder pane and small state marks.
+- A setting gets a caption only when the choice has a consequence the label does not say.
+- Nothing that a key triggers is animated.
 
 ## Why the webview has no network access
 
@@ -106,7 +134,7 @@ the app down:
 
 - `src-tauri/src/graphics.rs` runs before the web view starts. It turns off explicit sync for NVIDIA on
   Wayland and the DMA-BUF renderer for NVIDIA on X11. After an unclean exit of the same version it uses
-  the safe path for every card. **Settings, This computer, Drawing the window** overrules it.
+  the safe path for every card. **Settings, This computer, Graphics** overrules it.
 - `src-tauri/src/recovery.rs` reloads the page when its process dies, up to three times a minute.
 - The interface uses plain CSS animations. View transitions take GPU snapshots of the page and are
   not used.

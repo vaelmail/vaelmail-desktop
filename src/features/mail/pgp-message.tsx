@@ -1,10 +1,5 @@
+import { useReaderView } from "@/shell/mail-controls";
 import { useEffect, useMemo, useState } from "react";
-import {
-  DownloadSimpleIcon,
-  LockSimpleIcon,
-  SealCheckIcon,
-  SealWarningIcon,
-} from "@phosphor-icons/react";
 import { ApiError } from "@/lib/mail/client";
 import { type Message } from "@/lib/mail/types";
 import { messageSource } from "@/lib/encryption/api";
@@ -48,7 +43,7 @@ export function PgpMessage({
     cached ? { status: "done", result: cached } : { status: "decrypting" },
   );
   const [attempt, setAttempt] = useState(0);
-  const [plain, setPlain] = useState(false);
+  const plain = useReaderView((state) => state.plain);
   const generation = data.mailbox.generation;
   const [seen, setSeen] = useState({ locks, unlocks });
   if (seen.locks !== locks || seen.unlocks !== unlocks) {
@@ -109,42 +104,27 @@ export function PgpMessage({
   const showPlain = plain || !html;
   return (
     <div className="wm-pgp-message">
-      <div className="wm-pgp-badge" role="status">
-        <LockSimpleIcon size={15} aria-hidden />
-        <strong>End-to-end encrypted (OpenPGP)</strong>
-        {result && (
-          <span
-            className={
-              "wm-pgp-signature " +
-              (result.signature === "valid"
-                ? "valid"
-                : result.signature === "invalid"
-                  ? "invalid"
-                  : "")
-            }
-          >
-            {result.signature === "valid" ? (
-              <SealCheckIcon size={14} aria-hidden />
-            ) : result.signature === "invalid" ? (
-              <SealWarningIcon size={14} aria-hidden />
-            ) : null}
-            {signatureCopy[result.signature]}
-          </span>
-        )}
-      </div>
+      <p
+        className={result?.signature === "invalid" ? "wm-notice" : "wm-muted wm-pgp-line"}
+        data-tone={result?.signature === "invalid" ? "bad" : undefined}
+        role="status"
+      >
+        End-to-end encrypted with OpenPGP.
+        {result && ` ${signatureCopy[result.signature]}.`}
+      </p>
       {state.status === "decrypting" && (
         <p className="wm-muted" role="status">
           Opening it on this device…
         </p>
       )}
       {state.status === "locked" && (
-        <div className="wm-pgp-state">
+        <div className="wm-notice" data-tone="plain">
           <p>Unlock your mailbox to read this message.</p>
           <Button onClick={openUnlockPrompt}>Unlock</Button>
         </div>
       )}
       {state.status === "failed" && (
-        <div className="wm-pgp-state" role="alert">
+        <div className="wm-notice" data-tone="bad" role="alert">
           <p>{state.message}</p>
           <Button
             onClick={() => {
@@ -159,23 +139,9 @@ export function PgpMessage({
       {result && (
         <>
           {result.content.protectedSubject && (
-            <p className="wm-muted wm-pgp-subject">
+            <p className="wm-muted">
               Locked subject: <strong>{result.content.protectedSubject}</strong>
             </p>
-          )}
-          {html && (
-            <div
-              className="wm-message-format"
-              role="group"
-              aria-label={`How to show message ${index + 1}`}
-            >
-              <button type="button" aria-pressed={!plain} onClick={() => setPlain(false)}>
-                Formatted
-              </button>
-              <button type="button" aria-pressed={plain} onClick={() => setPlain(true)}>
-                Plain text
-              </button>
-            </div>
           )}
           {showPlain ? (
             <pre className="wm-plain-message">
@@ -190,22 +156,21 @@ export function PgpMessage({
             />
           )}
           {result.content.attachments.length > 0 && (
-            <div className="wm-attachments" aria-label="Attached files">
+            <ul className="wm-files" aria-label="Files">
               {result.content.attachments.map((file, i) => (
-                <button
-                  type="button"
-                  key={i + file.name}
-                  className="wm-file"
-                  onClick={() => saveDecrypted(file.name, file.bytes)}
-                >
-                  <span>
-                    <strong>{file.name}</strong>
-                    <small>{sizeText(file.bytes.length)}, opened on this device</small>
-                  </span>
-                  <DownloadSimpleIcon size={18} />
-                </button>
+                <li key={i + file.name}>
+                  <span className="wm-file-name">{file.name}</span>
+                  <span>{sizeText(file.bytes.length)}, opened on this device</span>
+                  <button
+                    type="button"
+                    className="wm-link"
+                    onClick={() => saveDecrypted(file.name, file.bytes)}
+                  >
+                    Save
+                  </button>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
         </>
       )}

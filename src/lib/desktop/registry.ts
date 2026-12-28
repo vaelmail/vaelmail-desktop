@@ -1,27 +1,11 @@
 export type Bounds = { x: number; y: number; width: number; height: number };
 export type Size = { width: number; height: number };
 
-export type AppIconName =
-  | "mail"
-  | "compose"
-  | "contacts"
-  | "services"
-  | "aliases"
-  | "settings"
-  | "person"
-  | "shield"
-  | "key"
-  | "billing"
-  | "data"
-  | "domains"
-  | "about";
-
 export type CloseBehavior = "safe" | "save";
 
 export type AppDefinition = {
   title: string;
   href: string;
-  icon: AppIconName;
   minimum: Size;
   size: Size;
   multiple: boolean;
@@ -32,16 +16,10 @@ export type AppDefinition = {
 const documentSize: Size = { width: 960, height: 700 };
 const minimum: Size = { width: 420, height: 320 };
 
-function app(
-  title: string,
-  href: string,
-  icon: AppIconName,
-  options: Partial<AppDefinition> = {},
-): AppDefinition {
+function app(title: string, href: string, options: Partial<AppDefinition> = {}): AppDefinition {
   return {
     title,
     href,
-    icon,
     minimum,
     size: documentSize,
     multiple: false,
@@ -52,25 +30,17 @@ function app(
 }
 
 export const applications = {
-  mail: app("Mail", "/webmail/inbox", "mail", { size: { width: 1280, height: 780 } }),
-  compose: app("New message", "/webmail/compose", "compose", {
+  mail: app("Mail", "/webmail/inbox", { size: { width: 1280, height: 780 } }),
+  compose: app("New message", "/webmail/compose", {
     multiple: true,
     close: "save",
     startMenu: false,
     size: { width: 760, height: 680 },
   }),
-  contacts: app("Contacts", "/webmail/contacts", "contacts"),
-  services: app("Services", "/webmail/services", "services"),
-  aliases: app("Aliases", "/webmail/aliases", "aliases"),
-  settings: app("Settings", "/webmail/settings/appearance", "settings"),
-  account: app("My account", "/dashboard/overview", "person", {
-    size: { width: 1000, height: 760 },
-  }),
-  domains: app("Domains", "/dashboard/addresses/domains", "domains"),
-  security: app("Security", "/dashboard/security", "shield"),
-  billing: app("Plus & billing", "/dashboard/billing", "billing"),
-  data: app("Your data", "/dashboard/data", "data"),
-  about: app("About VaelMail", "/desktop/about", "about", {
+  contacts: app("Contacts", "/webmail/contacts"),
+  aliases: app("Addresses", "/webmail/aliases"),
+  settings: app("Settings", "/webmail/settings/general"),
+  about: app("About VaelMail", "/desktop/about", {
     minimum: { width: 360, height: 300 },
     size: { width: 560, height: 520 },
   }),
@@ -102,53 +72,70 @@ export const mailViews = [
   "labels",
 ];
 
-const redirects: Record<string, string> = {
-  "/webmail/settings/addresses": "/webmail/aliases",
-  "/webmail/settings/storage": "/dashboard/storage",
-  "/webmail/settings/session": "/dashboard/security",
-  "/desktop/appearance": "/webmail/settings/appearance",
-  "/desktop/settings": "/webmail/settings/computer",
-};
+export const settingsPages = [
+  "general",
+  "mail",
+  "addresses",
+  "privacy",
+  "sign-in",
+  "storage",
+  "computer",
+  "data",
+] as const;
 
-const dashboardApps: Record<string, AppId> = {
-  security: "security",
-  billing: "billing",
-  data: "data",
+export type SettingsPage = (typeof settingsPages)[number];
+
+const settings = (page: SettingsPage) => "/webmail/settings/" + page;
+
+const encryptionControl = "setting-mailbox-encryption";
+
+const redirects: Record<string, string> = {
+  "/webmail/services": "/webmail/aliases",
+  "/webmail/settings": settings("general"),
+  "/webmail/settings/appearance": settings("general"),
+  "/webmail/settings/notifications": settings("general"),
+  "/webmail/settings/shortcuts": settings("general"),
+  "/webmail/settings/reading": settings("mail"),
+  "/webmail/settings/compose": settings("mail"),
+  "/webmail/settings/organization": settings("mail"),
+  "/webmail/settings/rules": settings("mail"),
+  "/webmail/settings/plugins": settings("privacy"),
+  "/webmail/settings/session": settings("sign-in"),
+  "/dashboard": settings("general"),
+  "/dashboard/overview": settings("general"),
+  "/dashboard/addresses": "/webmail/aliases",
+  "/dashboard/addresses/domains": settings("addresses"),
+  "/dashboard/security": settings("sign-in"),
+  "/dashboard/checkup": settings("sign-in"),
+  "/dashboard/storage": settings("storage"),
+  "/dashboard/billing": settings("storage"),
+  "/dashboard/data": settings("data"),
+  "/desktop/appearance": settings("general"),
+  "/desktop/settings": settings("computer"),
 };
 
 export function resolveApplication(href: string): AppLocation | null {
   if (!href.startsWith("/") || href.startsWith("//")) return null;
   const url = new URL(href, "https://desktop.invalid");
   const trimmed = url.pathname.replace(/\/$/, "") || "/";
-  const path = redirects[trimmed] ?? trimmed;
+  const moved = redirects[trimmed] ?? trimmed;
+  const path =
+    moved === settings("sign-in") && url.searchParams.get("control") === encryptionControl
+      ? settings("privacy")
+      : moved;
   const target = path + url.search + url.hash;
   const at = (appId: AppId): AppLocation => ({ appId, href: target });
   const [area, section = "", rest = ""] = path.split("/").filter(Boolean);
 
-  if (area === "desktop") {
-    if (section === "about") return at("about");
-    return null;
+  if (area === "desktop") return section === "about" ? at("about") : null;
+  if (area !== "webmail") return null;
+  if (section === "compose") return at("compose");
+  if (section === "aliases") return at(rest ? "mail" : "aliases");
+  if (section === "contacts") return at("contacts");
+  if (section === "settings") {
+    return (settingsPages as readonly string[]).includes(rest) ? at("settings") : null;
   }
-
-  if (area === "dashboard") {
-    if (section === "addresses" && rest === "domains") return at("domains");
-    const dashboardApp = dashboardApps[section];
-    if (dashboardApp) return at(dashboardApp);
-    return ["", "overview", "storage", "addresses", "checkup"].includes(section)
-      ? at("account")
-      : null;
-  }
-
-  if (area === "webmail") {
-    if (section === "compose") return at("compose");
-    if (section === "aliases" && rest) return at("mail");
-    if (["contacts", "services", "aliases", "settings"].includes(section)) {
-      return at(section as AppId);
-    }
-    return mailViews.includes(section) ? at("mail") : null;
-  }
-
-  return null;
+  return mailViews.includes(section) ? at("mail") : null;
 }
 
 export function windowIdFor(location: AppLocation): string {
@@ -156,5 +143,3 @@ export function windowIdFor(location: AppLocation): string {
     ? `compose:${location.instanceId}`
     : location.appId;
 }
-
-export const layers = { window: 10, taskbar: 200, menu: 300, modal: 400 } as const;

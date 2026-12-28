@@ -2,9 +2,7 @@ import { copyText } from "@/lib/copy-text";
 import Image from "@/ui/image";
 import { AppLink as Link } from "@/shell/app-link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { CheckCircleIcon, CheckIcon, CopyIcon } from "@phosphor-icons/react";
 import { CoinIcon, coinName } from "@/ui/coin-icon";
-import { TelegramStarIcon } from "@/ui/telegram-star-icon";
 import { orderView } from "@/lib/billing-order";
 import { isStars, timeLeft, usualWait, type Order, type PayOption } from "@/lib/checkout";
 import { euros, plusCryptoList, plusStarsList, termLabel } from "@/lib/pricing";
@@ -32,12 +30,7 @@ function CopyButton({ value, label }: { value: string; label: string }) {
     setTimeout(() => setState(""), 2400);
   };
   return (
-    <button type="button" className="co-copy" onClick={copy} aria-label={"Copy " + label}>
-      {state === "done" ? (
-        <CheckIcon size={18} weight="bold" aria-hidden="true" />
-      ) : (
-        <CopyIcon size={18} aria-hidden="true" />
-      )}
+    <button type="button" className="wm-button co-copy" onClick={copy} aria-label={"Copy " + label}>
       <span role="status">
         {state === "done" ? "Copied" : state === "blocked" ? "Select it by hand" : "Copy"}
       </span>
@@ -104,7 +97,7 @@ function Choose({
 
   if (pending) {
     return (
-      <div className="co-note" role="status">
+      <div className="wm-notice" role="status">
         <p>
           Your last request got no answer. Check it before you start another. Checking never makes a
           second payment.
@@ -152,7 +145,7 @@ function Choose({
           <span>
             Plus for <b>{termLabel(months)}</b>
           </span>
-          <button type="button" className="co-link" onClick={() => setTerms(true)}>
+          <button type="button" className="wm-link" onClick={() => setTerms(true)}>
             Change
           </button>
         </p>
@@ -170,11 +163,6 @@ function Choose({
               setMissing("");
             }}
           />
-          <span className="co-way-icons" aria-hidden="true">
-            <CoinIcon asset="XMR" />
-            <CoinIcon asset="BTC" />
-            <CoinIcon asset="USDT" />
-          </span>
           <strong>I have crypto</strong>
           <span>Monero, Bitcoin, USDT and others</span>
           <b>{price}</b>
@@ -189,9 +177,6 @@ function Choose({
               setMissing("");
             }}
           />
-          <span className="co-way-icons" aria-hidden="true">
-            <TelegramStarIcon size={26} animated={false} />
-          </span>
           <strong>I don’t have crypto</strong>
           <span>Pay in Telegram with Stars. You buy them there like anything in an app store</span>
           <b>
@@ -204,13 +189,9 @@ function Choose({
         <fieldset className="co-coins" ref={coinBox} disabled={busy}>
           <legend>Which coin?</legend>
           {optionsLoading && !options.length ? (
-            <div className="co-coin-grid" role="status" aria-label="Loading coins">
-              {Array.from({ length: 6 }, (_, i) => (
-                <span key={i} className="co-coin co-wait" />
-              ))}
-            </div>
+            <p role="status">Loading coins…</p>
           ) : !open || !options.length ? (
-            <p className="co-note">
+            <p className="wm-notice">
               {open
                 ? "No coin can take this amount right now. Try a longer time, or pay with Stars."
                 : "Coins are closed right now. You can still pay with Stars."}
@@ -267,7 +248,7 @@ function Choose({
                 </div>
               )}
               {option && (
-                <p className="co-hint" role="status">
+                <p className="wm-help" role="status">
                   {option.estimate ? (
                     <>
                       About{" "}
@@ -290,7 +271,7 @@ function Choose({
         </fieldset>
       )}
       {way === "stars" && (
-        <p className="co-hint">
+        <p className="wm-help">
           You open our bot in Telegram, confirm there, and Plus switches on here. You don’t have to
           sign in to VaelMail in Telegram. Telegram sees that you paid us, and we note your Telegram
           ID with the payment.
@@ -298,7 +279,7 @@ function Choose({
       )}
 
       {way && (
-        <label className="co-ack">
+        <label className="wm-check-label">
           <input
             ref={ackBox}
             type="checkbox"
@@ -319,7 +300,7 @@ function Choose({
         </label>
       )}
       {missing && (
-        <p className="co-bad" role="alert">
+        <p className="wm-field-error" role="alert">
           {missing}
         </p>
       )}
@@ -339,7 +320,7 @@ function Choose({
                 : `Pay ${price}`}
         </button>
       )}
-      <p className="co-fine">
+      <p className="wm-help">
         {renewing ? "New time goes on top of the time you still have. " : ""}Nothing renews by
         itself.
       </p>
@@ -380,7 +361,7 @@ function PayAnotherWay({
   const inTelegram = isStars(order);
   if (!asking)
     return (
-      <button ref={link} type="button" className="co-link" onClick={() => setAsking(true)}>
+      <button ref={link} type="button" className="wm-link" onClick={() => setAsking(true)}>
         Pay another way
       </button>
     );
@@ -410,7 +391,7 @@ function PayAnotherWay({
 
 function Trouble({ order }: { order: Order }) {
   return (
-    <details className="co-trouble">
+    <details className="wm-more">
       <summary>Something not right?</summary>
       <dl>
         {!isStars(order) && (
@@ -479,7 +460,7 @@ function Send({ checkout, order, skin }: { checkout: CheckoutState; order: Order
       </header>
       <Progress at={seen && !order.remaining ? 1 : 0} first="Send" />
       {order.remaining && (
-        <p className="co-note" data-tone="bad" role="alert">
+        <p className="wm-notice" data-tone="bad" role="alert">
           <b>
             {order.received} of {order.amount} {order.asset} arrived.
           </b>{" "}
@@ -557,7 +538,7 @@ function Send({ checkout, order, skin }: { checkout: CheckoutState; order: Order
                 {order.uriQr && order.qr && (
                   <button
                     type="button"
-                    className="co-link"
+                    className="wm-link"
                     onClick={() => setPlain((value) => !value)}
                   >
                     {plain ? "Code with the amount" : "My wallet can’t read it"}
@@ -567,10 +548,9 @@ function Send({ checkout, order, skin }: { checkout: CheckoutState; order: Order
             )}
           </div>
           <p className="co-status" role="status">
-            <i aria-hidden="true" />
             Waiting for your payment. This page updates by itself.
           </p>
-          <p className="co-hint">
+          <p className="wm-help">
             <b>Paying from an exchange?</b> Add its fee on top, so that the full amount arrives. You
             can close this page after sending.
           </p>
@@ -624,7 +604,6 @@ function SendStars({
               target="_blank"
               rel="noopener noreferrer"
             >
-              <TelegramStarIcon size={20} animated={false} />
               Open Telegram
             </a>
           )}
@@ -643,7 +622,6 @@ function SendStars({
         )}
       </div>
       <p className="co-status" role="status">
-        <i aria-hidden="true" />
         Waiting for Telegram. This page updates by itself.
       </p>
       <footer className="co-foot">
@@ -677,7 +655,6 @@ function Result({
 function PaidNote({ skin, until, done }: { skin: Skin; until: string | null; done: ReactNode }) {
   return (
     <div className="co-result co-paid" role="status">
-      <CheckCircleIcon size={44} weight="duotone" aria-hidden />
       {skin === "desk" && <h2>Plus is on</h2>}
       <p>
         {until ? (
@@ -690,15 +667,6 @@ function PaidNote({ skin, until, done }: { skin: Skin; until: string | null; don
         )}
       </p>
       {done}
-    </div>
-  );
-}
-export function PlusOn(props: { skin: Skin; until: string | null; done: ReactNode }) {
-  return (
-    <div className="co-frame">
-      <div className="co" data-skin={props.skin}>
-        <PaidNote {...props} />
-      </div>
     </div>
   );
 }
@@ -833,7 +801,7 @@ export function Checkout({
       >
         {body}
         {checkout.error && (
-          <div className="co-note" data-tone="bad">
+          <div className="wm-notice" data-tone="bad">
             <p role="alert">{checkout.error}</p>
             <button
               type="button"
@@ -846,7 +814,7 @@ export function Checkout({
           </div>
         )}
         {checkout.historyError && !checkout.error && (
-          <div className="co-note" data-tone="bad">
+          <div className="wm-notice" data-tone="bad">
             <p role="alert">{checkout.historyError}</p>
             <button
               type="button"

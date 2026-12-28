@@ -31,10 +31,7 @@ export function NetworkSection() {
 
   return (
     <>
-      <SettingRow
-        title="How VaelMail connects"
-        description="You can send everything through your own proxy, such as Tor at socks5h://127.0.0.1:9050."
-      >
+      <SettingRow title="How VaelMail connects">
         <VaelSelect
           aria-label="How VaelMail connects"
           value={settings.proxy.mode}
@@ -51,7 +48,10 @@ export function NetworkSection() {
         </VaelSelect>
       </SettingRow>
       {settings.proxy.mode === "manual" && (
-        <SettingRow title="Proxy address" description="An http, https or socks5h address.">
+        <SettingRow
+          title="Proxy address"
+          description="An http, https or socks5h address. Tor is usually socks5h://127.0.0.1:9050."
+        >
           <input
             aria-label="Proxy address"
             value={url}
@@ -64,7 +64,7 @@ export function NetworkSection() {
           />
         </SettingRow>
       )}
-      <SettingRow title="Test the connection" description="See if VaelMail can reach the server.">
+      <SettingRow title="Test the connection">
         <Button busy={testing} onClick={() => void test()}>
           Test
         </Button>

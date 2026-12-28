@@ -1,7 +1,6 @@
 import { saveFrom } from "@/app/external-links";
 import { useSession } from "@/app/session";
 import { useEffect, useRef, useState } from "react";
-import { DownloadSimpleIcon, FileTextIcon, EnvelopeIcon } from "@phosphor-icons/react";
 import { VaelSelect } from "@/ui/select";
 import { Button } from "@/ui/controls";
 import { api, recovery } from "@/lib/mail/client";
@@ -153,14 +152,13 @@ export function ProductionData() {
   };
   const exportMail = (
     <Button busy={exporting} onClick={() => void runExport(mailExportUrl)}>
-      <DownloadSimpleIcon size={16} aria-hidden />
-      Download all my mail
+      {flow ? "Download all my mail" : "Download"}
     </Button>
   );
   const exportState = (
     <>
       {exporting && (
-        <p role="status" className="da-muted">
+        <p role="status" className="wm-muted">
           Preparing your download...
         </p>
       )}
@@ -168,41 +166,28 @@ export function ProductionData() {
   );
   return (
     <>
-      <AccountSection
-        title="Download your things"
-        description="Keep a copy, or move to another mail app."
-      >
-        <div className="da-export-row">
-          <FileTextIcon size={22} aria-hidden />
+      <AccountSection title="Download your things">
+        <div className="wm-line">
           <div>
             <h3>Account details</h3>
             <p>Your settings and addresses. No passwords.</p>
           </div>
           <Button busy={exporting} onClick={() => void runExport(accountExportUrl)}>
-            <DownloadSimpleIcon size={16} aria-hidden />
-            Download account details
+            Download
           </Button>
         </div>
-        <div className="da-export-row">
-          <EnvelopeIcon size={22} aria-hidden />
+        <div className="wm-line">
           <div>
             <h3>All your mail</h3>
-            <p>
-              Mail, files, drafts and waiting messages in one mbox file, which many mail apps can
-              open. Mail that changes while it is being made may be left out.
-            </p>
+            <p>One mbox file, which many mail apps can open.</p>
           </div>
           {exportMail}
         </div>
         {!flow && exportState}
       </AccountSection>
-      <AccountSection
-        id="setting-inactivity"
-        title="Close my account if I stop using it"
-        description="Off unless you choose a time."
-      >
+      <AccountSection id="setting-inactivity" title="Close my account if I stop using it">
         {policyLoading && (
-          <p role="status" className="da-muted">
+          <p role="status" className="wm-muted">
             Loading...
           </p>
         )}
@@ -214,13 +199,10 @@ export function ProductionData() {
             </Button>
           </>
         )}
-        <div className="da-setting-row">
+        <div className="wm-line">
           <div>
             <h3>Close it after</h3>
-            <p>
-              Mail arriving does not count. Opening VaelMail, or your mail app signing in, does.
-              Nothing is closed while Plus is paid or in its 30 extra days.
-            </p>
+            <p>Arriving mail does not count as use. Nothing is closed while Plus is paid.</p>
           </div>
           <VaelSelect
             aria-label="Close my account after"
@@ -239,8 +221,9 @@ export function ProductionData() {
             ))}
           </VaelSelect>
         </div>
-        <div className="da-inline-actions">
+        <div className="wm-row" hidden={months === storedMonths && !policySaved}>
           <Button
+            primary
             disabled={policyLoading || !!policyError || busy || months === storedMonths}
             onClick={() => open("inactivity")}
           >
@@ -258,26 +241,21 @@ export function ProductionData() {
             </Button>
           )}
           {policySaved && (
-            <span role="status" className="da-muted">
+            <span role="status" className="wm-muted">
               Saved.
             </span>
           )}
-          {months !== storedMonths && <span className="da-muted">Not saved yet</span>}
+          {months !== storedMonths && <span className="wm-muted">Not saved yet</span>}
         </div>
       </AccountSection>
-      <AccountSection
-        danger
-        id="setting-delete-your-account"
-        title="Delete your account"
-        description="Your mailbox is removed for good. Download anything you want to keep first."
-      >
-        <div className="da-setting-row">
+      <AccountSection id="setting-delete-your-account" title="Delete your account">
+        <div className="wm-line">
           <div>
-            <h3>Delete for good</h3>
+            <h3>Delete everything for good</h3>
             <p>Sign-in, mail apps and new mail stop at once. This cannot be undone.</p>
           </div>
           <Button danger onClick={() => open("delete")}>
-            Delete account
+            Delete account…
           </Button>
         </div>
       </AccountSection>
@@ -319,7 +297,7 @@ export function ProductionData() {
                   onChange={(e) => setConfirmation(e.target.value)}
                 />
               </label>
-              <label className="da-checkbox">
+              <label className="wm-check-label">
                 <input
                   type="checkbox"
                   name="ack"

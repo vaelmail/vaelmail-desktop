@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { LockSimpleIcon } from "@phosphor-icons/react";
 import { encryptionStatus, encryptionQueryKey } from "@/lib/encryption/api";
 
 type PgpCompose = {
@@ -78,7 +77,6 @@ export function ComposerPgpToggle({ pgp, disabled }: { pgp: PgpCompose; disabled
           disabled={disabled}
           onChange={(e) => pgp.setOn(e.target.checked)}
         />
-        <LockSimpleIcon size={14} aria-hidden />
         Encrypt (OpenPGP)
       </label>
       <span role="status" className="wm-compose-pgp-status">
